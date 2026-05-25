@@ -10,6 +10,7 @@ from src.analyzer import Analyzer
 from src.output import OutputWriter
 from src.config import save_config
 from src.ws_listener import connect_ws
+from src.name_resolver import NameResolver
 from src.tui.sidebar import ChatSidebar
 from src.tui.analysis import AnalysisPane
 from src.tui.settings import SettingsScreen
@@ -37,6 +38,8 @@ class QQChatAnalyzer(App):
         self._analyzer = analyzer
         self._output = output_writer
         self._results: dict[str, AnalysisResult] = {}
+        self._resolver = NameResolver(config.ws.http_url, config.ws.access_token)
+        self._chat_names: dict[str, str] = {}
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -63,6 +66,19 @@ class QQChatAnalyzer(App):
             self._cfg.filter.whitelist,
         )
 
+    async def _build_chat_status(self):
+        raw = self._buffer.status()
+        result = {}
+        for chat_id, count in raw.items():
+            if chat_id not in self._chat_names:
+                self._chat_names[chat_id] = await self._resolver.get_group_name(chat_id)
+            name = self._chat_names.get(chat_id, chat_id)
+            result[chat_id] = (name, count)
+        return result
+
+    def _get_chat_name(self, chat_id: str) -> str:
+        return self._chat_names.get(chat_id, chat_id)
+
     @work(exclusive=False)
     async def _tick_flush(self):
         batches = await self._buffer.flush()
@@ -70,10 +86,12 @@ class QQChatAnalyzer(App):
             return
 
         for (chat_type, chat_id), messages in batches.items():
+            name = self._get_chat_name(chat_id)
             try:
-                result = await self._analyzer.analyze(messages, chat_name=chat_id)
+                result = await self._analyzer.analyze(messages, chat_name=name)
                 if result is None:
                     continue
+                result.chat_name = name
                 self._results[chat_id] = result
                 self._output.write(
                     result,
@@ -85,13 +103,15 @@ class QQChatAnalyzer(App):
                 sidebar = self.query_one(ChatSidebar)
                 if sidebar.selected == chat_id:
                     self._show_result(chat_id)
-                sidebar.update_chats(self._buffer.status())
+                status = await self._build_chat_status()
+                sidebar.update_chats(status)
             except Exception:
                 logger.exception(f"Analysis failed for {chat_type}:{chat_id}")
 
     @work(exclusive=False)
     async def _tick_status(self):
-        self.query_one(ChatSidebar).update_chats(self._buffer.status())
+        status = await self._build_chat_status()
+        self.query_one(ChatSidebar).update_chats(status)
 
     def _show_result(self, chat_id: str):
         pane = self.query_one(AnalysisPane)
@@ -110,14 +130,22 @@ class QQChatAnalyzer(App):
         if chat_id and chat_id not in self._cfg.filter.whitelist:
             self._cfg.filter.whitelist.append(chat_id)
             self.notify(f"已添加群 {chat_id}")
-            self.query_one(ChatSidebar).update_chats(self._buffer.status())
+            self.refresh_sidebar()
 
     def on_chat_sidebar_remove_chat(self):
         sidebar = self.query_one(ChatSidebar)
         if sidebar.selected and sidebar.selected in self._cfg.filter.whitelist:
             self._cfg.filter.whitelist.remove(sidebar.selected)
             self.notify(f"已移除群 {sidebar.selected}")
-            self.query_one(ChatSidebar).update_chats(self._buffer.status())
+            self.refresh_sidebar()
+
+    def refresh_sidebar(self):
+        raw = self._buffer.status()
+        status = {}
+        for chat_id, count in raw.items():
+            name = self._chat_names.get(chat_id, chat_id)
+            status[chat_id] = (name, count)
+        self.query_one(ChatSidebar).update_chats(status)
 
     def on_chat_sidebar_force_flush(self):
         sidebar = self.query_one(ChatSidebar)
@@ -128,13 +156,16 @@ class QQChatAnalyzer(App):
     async def _force_flush_one(self, chat_id: str):
         batches = await self._buffer.flush_one("group", chat_id)
         if not batches:
-            self.notify(f"群 {chat_id} 当前无待分析消息", severity="information")
+            name = self._get_chat_name(chat_id)
+            self.notify(f"群 {name} 当前无待分析消息", severity="information")
             return
         for (_ct, _cid), messages in batches.items():
+            name = self._get_chat_name(chat_id)
             try:
-                result = await self._analyzer.analyze(messages, chat_name=chat_id)
+                result = await self._analyzer.analyze(messages, chat_name=name)
                 if result is None:
                     return
+                result.chat_name = name
                 self._results[chat_id] = result
                 self._output.write(
                     result,
@@ -144,7 +175,8 @@ class QQChatAnalyzer(App):
                     ],
                 )
                 self._show_result(chat_id)
-                self.query_one(ChatSidebar).update_chats(self._buffer.status())
+                status = await self._build_chat_status()
+                self.query_one(ChatSidebar).update_chats(status)
             except Exception:
                 logger.exception(f"Force flush failed for {chat_id}")
 

@@ -42,7 +42,7 @@ class ChatSidebar(Widget):
         yield ListView(id="chat_list")
         yield Static("[A]添加群 [R]移除群 [F]立即分析", id="sidebar_actions")
 
-    def update_chats(self, chats: dict[str, int]):
+    def update_chats(self, chats: dict[str, tuple[str, int]]):
         lst = self.query_one("#chat_list", ListView)
         existing = {}
         for item in lst.children:
@@ -51,12 +51,15 @@ class ChatSidebar(Widget):
         current_ids = set(chats.keys())
 
         for chat_id in current_ids - set(existing.keys()):
-            entry = ChatEntry(chat_id, chat_id, chats[chat_id])
+            name, count = chats[chat_id]
+            entry = ChatEntry(chat_id, name, count)
             lst.append(entry)
 
         for chat_id, entry in existing.items():
             if chat_id in current_ids:
-                entry.msg_count = chats[chat_id]
+                name, count = chats[chat_id]
+                entry.chat_name = name
+                entry.msg_count = count
                 entry.refresh()
 
         for chat_id in set(existing.keys()) - current_ids:

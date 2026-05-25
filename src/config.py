@@ -39,6 +39,7 @@ def load_config(path: str = "config.yaml") -> AppConfig:
     ws = WSConfig(
         url=ws_raw.get("url", "ws://localhost:3001"),
         access_token=_expand_env(ws_raw.get("access_token", "")),
+        http_url=ws_raw.get("http_url", "http://localhost:3000"),
     )
     buffer = BufferConfig(flush_interval=buffer_raw.get("flush_interval", 120))
     llm = LLMConfig(
