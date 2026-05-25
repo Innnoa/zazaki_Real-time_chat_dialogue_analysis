@@ -3,3 +3,5 @@ __pycache__/
 .env
 data/
 config.yaml
+venv/
+.pytest_cache/
