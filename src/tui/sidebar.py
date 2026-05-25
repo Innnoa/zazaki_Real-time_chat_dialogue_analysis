@@ -1,0 +1,92 @@
+from textual.widgets import Static, ListView, ListItem
+from textual.widget import Widget
+from textual.reactive import reactive
+from textual.message import Message
+
+
+class ChatEntry(ListItem):
+    def __init__(self, chat_id: str, chat_name: str, msg_count: int = 0):
+        super().__init__()
+        self.chat_id = chat_id
+        self.chat_name = chat_name or chat_id
+        self.msg_count = msg_count
+
+    def compose(self):
+        name = self.chat_name
+        sub_id = f"({self.chat_id})"
+        if self.msg_count > 0:
+            badge = f" +{self.msg_count}条"
+        else:
+            badge = " 空闲"
+        yield Static(f"{name} {sub_id}{badge}")
+
+
+class ChatSidebar(Widget):
+    selected = reactive("")
+
+    class Selected(Message):
+        def __init__(self, chat_id: str):
+            self.chat_id = chat_id
+            super().__init__()
+
+    class AddChat(Message):
+        pass
+
+    class RemoveChat(Message):
+        pass
+
+    class ForceFlush(Message):
+        pass
+
+    def compose(self):
+        yield ListView(id="chat_list")
+        yield Static("[A]添加群 [R]移除群 [F]立即分析", id="sidebar_actions")
+
+    def update_chats(self, chats: dict[str, int]):
+        lst = self.query_one("#chat_list", ListView)
+        existing = {}
+        for item in lst.children:
+            if isinstance(item, ChatEntry):
+                existing[item.chat_id] = item
+        current_ids = set(chats.keys())
+
+        for chat_id in current_ids - set(existing.keys()):
+            entry = ChatEntry(chat_id, chat_id, chats[chat_id])
+            lst.append(entry)
+
+        for chat_id, entry in existing.items():
+            if chat_id in current_ids:
+                entry.msg_count = chats[chat_id]
+                entry.refresh()
+
+        for chat_id in set(existing.keys()) - current_ids:
+            entry = existing[chat_id]
+            entry.remove()
+
+        if self.selected and self.selected in chats:
+            self._highlight_selected()
+
+    def _highlight_selected(self):
+        lst = self.query_one("#chat_list", ListView)
+        for child in lst.children:
+            if isinstance(child, ChatEntry) and child.chat_id == self.selected:
+                child.add_class("highlight")
+            else:
+                child.remove_class("highlight")
+
+    def on_list_view_selected(self, event: ListView.Selected):
+        if isinstance(event.item, ChatEntry):
+            self.selected = event.item.chat_id
+            self._highlight_selected()
+            self.post_message(self.Selected(self.selected))
+
+    def key_a(self):
+        self.post_message(self.AddChat())
+
+    def key_r(self):
+        if self.selected:
+            self.post_message(self.RemoveChat())
+
+    def key_f(self):
+        if self.selected:
+            self.post_message(self.ForceFlush())
