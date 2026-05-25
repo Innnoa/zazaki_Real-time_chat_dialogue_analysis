@@ -12,13 +12,17 @@ class ChatEntry(ListItem):
         self.msg_count = msg_count
 
     def compose(self):
-        name = self.chat_name
-        sub_id = f"({self.chat_id})"
+        self._label = Static(self._build_text())
+        yield self._label
+
+    def _build_text(self):
         if self.msg_count > 0:
-            badge = f" +{self.msg_count}条"
-        else:
-            badge = " 空闲"
-        yield Static(f"{name} {sub_id}{badge}")
+            return f"{self.chat_name} +{self.msg_count}条"
+        return f"{self.chat_name} 空闲"
+
+    def refresh_display(self):
+        if hasattr(self, "_label") and self._label:
+            self._label.update(self._build_text())
 
 
 class ChatSidebar(Widget):
@@ -60,7 +64,7 @@ class ChatSidebar(Widget):
                 name, count = chats[chat_id]
                 entry.chat_name = name
                 entry.msg_count = count
-                entry.refresh()
+                entry.refresh_display()
 
         for chat_id in set(existing.keys()) - current_ids:
             entry = existing[chat_id]
