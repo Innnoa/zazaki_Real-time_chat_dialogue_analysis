@@ -1,0 +1,142 @@
+Screen {
+    background: #1a1a2e;
+}
+
+#header {
+    dock: top;
+    height: 1;
+    background: #16213e;
+    color: #e0e0e0;
+    padding: 0 1;
+}
+
+#header .title {
+    color: #00d2ff;
+    text-style: bold;
+}
+
+#header .keys {
+    color: #888;
+}
+
+#sidebar {
+    width: 28;
+    border: solid #2a2a4a;
+    background: #16213e;
+}
+
+#sidebar ChatEntry {
+    height: 3;
+    padding: 0 1;
+    border-bottom: solid #2a2a4a;
+}
+
+#sidebar ChatEntry:hover {
+    background: #1f3460;
+}
+
+#sidebar ChatEntry.highlight {
+    background: #0f3460;
+    border-left: solid #00d2ff;
+}
+
+#sidebar ChatEntry .chat_name {
+    color: #e0e0e0;
+    text-style: bold;
+}
+
+#sidebar ChatEntry .chat_id {
+    color: #888;
+    text-style: italic;
+}
+
+#sidebar ChatEntry .badge {
+    color: #00d2ff;
+    text-style: bold;
+}
+
+#sidebar .idle {
+    color: #666;
+}
+
+#sidebar_actions {
+    dock: bottom;
+    height: 1;
+    background: #16213e;
+    color: #888;
+    padding: 0 1;
+}
+
+#analysis {
+    padding: 1 2;
+    background: #1a1a2e;
+}
+
+#analysis .header_line {
+    color: #00d2ff;
+    text-style: bold;
+    padding: 0 0 1 0;
+    border-bottom: solid #2a2a4a;
+}
+
+#analysis .section_title {
+    color: #ffd700;
+    text-style: bold;
+    margin: 1 0 0 0;
+}
+
+#analysis .card_item {
+    color: #c0c0c0;
+    padding: 0 0 0 2;
+}
+
+#analysis .quote_item {
+    color: #888;
+    padding: 0 0 0 2;
+    text-style: italic;
+}
+
+#analysis .placeholder {
+    color: #555;
+    padding: 1 2;
+    content-align: center middle;
+}
+
+SettingsScreen {
+    align: center middle;
+    background: #000000 40%;
+}
+
+SettingsScreen > Vertical {
+    width: 60;
+    height: auto;
+    background: #16213e;
+    border: solid #00d2ff;
+    padding: 1 2;
+}
+
+SettingsScreen .setting_label {
+    color: #00d2ff;
+    text-style: bold;
+    width: 16;
+}
+
+SettingsScreen Input {
+    width: 40;
+    margin: 0 0 1 0;
+}
+
+SettingsScreen #whitelist_view {
+    height: 6;
+    border: solid #2a2a4a;
+    margin: 0 0 1 0;
+}
+
+SettingsScreen Button {
+    width: 24;
+}
+
+SettingsScreen #settings_buttons {
+    margin: 1 0 0 0;
+    align: center middle;
+}
