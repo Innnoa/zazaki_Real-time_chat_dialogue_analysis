@@ -2,6 +2,7 @@ ws:
   url: "ws://localhost:3001"
   # access_token: ""  # 如果 NapCat 设置了 Token，取消注释并填入
   http_url: "http://localhost:3000"  # NapCat HTTP 服务地址，用于获取群名
+  # http_token: ""  # HTTP 服务独立 Token，如果和 ws 的 access_token 不同则填写
 
 filter:
   whitelist: []  # 群号白名单，空列表=全部接收。例: ["1103557103", "1091537676"]

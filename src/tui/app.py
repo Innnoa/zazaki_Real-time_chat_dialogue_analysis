@@ -38,7 +38,7 @@ class QQChatAnalyzer(App):
         self._analyzer = analyzer
         self._output = output_writer
         self._results: dict[str, AnalysisResult] = {}
-        self._resolver = NameResolver(config.ws.http_url, config.ws.access_token)
+        self._resolver = NameResolver(config.ws.http_url, config.ws.http_token)
         self._chat_names: dict[str, str] = {}
 
     def compose(self) -> ComposeResult:

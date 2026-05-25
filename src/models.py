@@ -29,6 +29,7 @@ class WSConfig:
     url: str = "ws://localhost:3001"
     access_token: str = ""
     http_url: str = "http://localhost:3000"
+    http_token: str = ""
 
 
 @dataclass
