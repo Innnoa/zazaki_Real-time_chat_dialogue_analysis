@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from src.models import AppConfig, WSConfig, BufferConfig, LLMConfig, OutputConfig
+from src.models import AppConfig, WSConfig, BufferConfig, FilterConfig, LLMConfig, OutputConfig
 
 _ENV_VAR_RE = re.compile(r"\$\{(\w+)\}")
 
@@ -32,10 +32,14 @@ def load_config(path: str = "config.yaml") -> AppConfig:
 
     ws_raw = raw.get("ws", {})
     buffer_raw = raw.get("buffer", {})
+    filter_raw = raw.get("filter", {})
     llm_raw = raw.get("llm", {})
     output_raw = raw.get("output", {})
 
-    ws = WSConfig(url=ws_raw.get("url", "ws://localhost:3001"))
+    ws = WSConfig(
+        url=ws_raw.get("url", "ws://localhost:3001"),
+        access_token=_expand_env(ws_raw.get("access_token", "")),
+    )
     buffer = BufferConfig(flush_interval=buffer_raw.get("flush_interval", 120))
     llm = LLMConfig(
         provider=llm_raw.get("provider", "openai_compatible"),
@@ -45,6 +49,37 @@ def load_config(path: str = "config.yaml") -> AppConfig:
         max_tokens=llm_raw.get("max_tokens", 2048),
         temperature=float(llm_raw.get("temperature", 0.3)),
     )
+    filter_cfg = FilterConfig(
+        whitelist=[str(i) for i in filter_raw.get("whitelist", [])],
+    )
     output = OutputConfig(data_dir=output_raw.get("data_dir", "data"))
 
-    return AppConfig(ws=ws, buffer=buffer, llm=llm, output=output)
+    return AppConfig(ws=ws, buffer=buffer, filter=filter_cfg, llm=llm, output=output)
+
+
+def save_config(config: AppConfig, path: str = "config.yaml"):
+    data = {
+        "ws": {
+            "url": config.ws.url,
+            "access_token": config.ws.access_token,
+        },
+        "buffer": {
+            "flush_interval": config.buffer.flush_interval,
+        },
+        "filter": {
+            "whitelist": config.filter.whitelist,
+        },
+        "llm": {
+            "provider": config.llm.provider,
+            "base_url": config.llm.base_url,
+            "api_key": config.llm.api_key,
+            "model": config.llm.model,
+            "max_tokens": config.llm.max_tokens,
+            "temperature": config.llm.temperature,
+        },
+        "output": {
+            "data_dir": config.output.data_dir,
+        },
+    }
+    with open(path, "w") as f:
+        yaml.dump(data, f, allow_unicode=True, default_flow_style=False)
