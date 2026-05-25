@@ -62,3 +62,32 @@ async def test_buffer_initial_state():
     buffer = MessageBuffer()
     flushed = await buffer.flush()
     assert flushed == {}
+
+
+@pytest.mark.asyncio
+async def test_status_returns_chat_summaries():
+    buffer = MessageBuffer()
+    buffer.add(make_msg(chat_id="111", text="msg1"))
+    buffer.add(make_msg(chat_id="111", text="msg2"))
+    buffer.add(make_msg(chat_id="222", text="msg3"))
+
+    status = buffer.status()
+    assert len(status) == 2
+    assert status["111"] == 2
+    assert status["222"] == 1
+
+
+@pytest.mark.asyncio
+async def test_flush_one_returns_single_chat():
+    buffer = MessageBuffer()
+    buffer.add(make_msg(chat_id="111", text="a"))
+    buffer.add(make_msg(chat_id="222", text="b"))
+
+    results = await buffer.flush_one("group", "111")
+    assert len(results) == 1
+    assert ("group", "111") in results
+    assert len(results[("group", "111")]) == 1
+
+    remaining = await buffer.flush()
+    assert ("group", "222") in remaining
+    assert ("group", "111") not in remaining
