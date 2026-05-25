@@ -27,6 +27,7 @@ class AnalysisResult:
 @dataclass
 class WSConfig:
     url: str = "ws://localhost:3001"
+    access_token: str = ""
 
 
 @dataclass
@@ -45,6 +46,11 @@ class LLMConfig:
 
 
 @dataclass
+class FilterConfig:
+    whitelist: list[str] = field(default_factory=list)
+
+
+@dataclass
 class OutputConfig:
     data_dir: str = "data"
 
@@ -53,5 +59,6 @@ class OutputConfig:
 class AppConfig:
     ws: WSConfig = field(default_factory=WSConfig)
     buffer: BufferConfig = field(default_factory=BufferConfig)
+    filter: FilterConfig = field(default_factory=FilterConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     output: OutputConfig = field(default_factory=OutputConfig)

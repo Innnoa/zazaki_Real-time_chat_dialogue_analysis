@@ -1,11 +1,9 @@
-import asyncio
 import logging
 
 from src.config import load_config
 from src.buffer import MessageBuffer
 from src.analyzer import Analyzer
 from src.output import OutputWriter
-from src.ws_listener import connect_ws
 from src.tui.app import QQChatAnalyzer
 
 logger = logging.getLogger(__name__)
@@ -29,16 +27,6 @@ def run():
         analyzer=analyzer_engine,
         output_writer=output_writer,
     )
-
-    async def _start_ws():
-        await connect_ws(
-            config.ws.url,
-            config.ws.access_token,
-            buffer,
-            config.filter.whitelist,
-        )
-
-    asyncio.get_event_loop().create_task(_start_ws())
 
     logger.info(
         f"QQ Chat Analyzer TUI starting, ws={config.ws.url}, model={config.llm.model}"

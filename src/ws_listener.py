@@ -56,11 +56,14 @@ def _parse_onebot_message(raw: dict) -> Message | None:
     )
 
 
-async def connect_ws(url: str, buffer: MessageBuffer):
+async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whitelist: list[str]):
+    if access_token:
+        url = url + ("&" if "?" in url else "?") + f"access_token={access_token}"
+    logger.info(f"Chat whitelist: {whitelist if whitelist else '(all)'}")
     backoff = 1
     while True:
         try:
-            async with websockets.connect(url) as ws:
+            async with websockets.connect(url, open_timeout=10) as ws:
                 logger.info(f"Connected to {url}")
                 backoff = 1
                 async for raw_msg in ws:
@@ -68,6 +71,8 @@ async def connect_ws(url: str, buffer: MessageBuffer):
                         data = json.loads(raw_msg)
                         msg = _parse_onebot_message(data)
                         if msg:
+                            if whitelist and msg.chat_id not in whitelist:
+                                continue
                             buffer.add(msg)
                     except json.JSONDecodeError:
                         logger.debug(f"Skipped non-JSON message: {raw_msg[:100]}")

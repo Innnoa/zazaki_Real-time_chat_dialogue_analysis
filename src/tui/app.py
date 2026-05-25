@@ -9,6 +9,7 @@ from src.buffer import MessageBuffer
 from src.analyzer import Analyzer
 from src.output import OutputWriter
 from src.config import save_config
+from src.ws_listener import connect_ws
 from src.tui.sidebar import ChatSidebar
 from src.tui.analysis import AnalysisPane
 from src.tui.settings import SettingsScreen
@@ -17,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class QQChatAnalyzer(App):
-    CSS_PATH = "src/tui/theme.tcss"
+    CSS_PATH = "theme.tcss"
     BINDINGS = [
         ("q", "quit", "退出"),
         ("s", "open_settings", "设置"),
@@ -50,8 +51,17 @@ class QQChatAnalyzer(App):
             self._tick_flush,
         )
         self.set_interval(3, self._tick_status)
+        self.run_worker(self._start_ws(), exclusive=False)
         sidebar = self.query_one(ChatSidebar)
         sidebar.update_chats(self._buffer.status())
+
+    async def _start_ws(self):
+        await connect_ws(
+            self._cfg.ws.url,
+            self._cfg.ws.access_token,
+            self._buffer,
+            self._cfg.filter.whitelist,
+        )
 
     @work(exclusive=False)
     async def _tick_flush(self):
