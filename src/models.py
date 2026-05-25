@@ -1,0 +1,57 @@
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Message:
+    message_id: str
+    user_id: str
+    nickname: str
+    chat_type: str
+    chat_id: str
+    text: str
+    time: int
+
+
+@dataclass
+class AnalysisResult:
+    chat_type: str
+    chat_id: str
+    chat_name: str
+    topic_summary: str
+    sentiment: str
+    knowledge_cards: list[str] = field(default_factory=list)
+    key_quotes: list[str] = field(default_factory=list)
+    raw_output: str = ""
+
+
+@dataclass
+class WSConfig:
+    url: str = "ws://localhost:3001"
+
+
+@dataclass
+class BufferConfig:
+    flush_interval: int = 120
+
+
+@dataclass
+class LLMConfig:
+    provider: str = "openai_compatible"
+    base_url: str = "https://api.deepseek.com"
+    api_key: str = ""
+    model: str = "deepseek-chat"
+    max_tokens: int = 2048
+    temperature: float = 0.3
+
+
+@dataclass
+class OutputConfig:
+    data_dir: str = "data"
+
+
+@dataclass
+class AppConfig:
+    ws: WSConfig = field(default_factory=WSConfig)
+    buffer: BufferConfig = field(default_factory=BufferConfig)
+    llm: LLMConfig = field(default_factory=LLMConfig)
+    output: OutputConfig = field(default_factory=OutputConfig)
