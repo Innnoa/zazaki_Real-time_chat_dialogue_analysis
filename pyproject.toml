@@ -1,9 +1,0 @@
-[project]
-name = "qq-chat-analyzer"
-version = "0.1.0"
-requires-python = ">=3.11"
-scripts = { "qq-analyzer" = "scripts.qq-analyzer:main" }
-
-[build-system]
-requires = ["setuptools"]
-build-backend = "setuptools.build_meta"

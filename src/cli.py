@@ -1,12 +1,10 @@
-#!/usr/bin/env python3
 import sys
-import json
 import httpx
 
 BASE = "http://127.0.0.1:8899"
 
 
-def status():
+def _status():
     r = httpx.get(f"{BASE}/status", timeout=5)
     data = r.json()
     print(f"\n连接: {'[已连接]' if data['connected'] else '[未连接]'}")
@@ -18,7 +16,7 @@ def status():
             print(f"  {name}  [{info['pending']} 条待处理]")
 
 
-def list_chats():
+def _list():
     r = httpx.get(f"{BASE}/list", timeout=5)
     items = r.json()
     if not items:
@@ -29,7 +27,7 @@ def list_chats():
         print(f"  {item['topic']}")
 
 
-def show(chat_id):
+def _show(chat_id):
     r = httpx.get(f"{BASE}/show/{chat_id}", timeout=5)
     if r.status_code == 404:
         print(f"群 {chat_id} 暂无分析记录")
@@ -48,7 +46,7 @@ def show(chat_id):
             print(f"  > {q}")
 
 
-def flush(chat_id):
+def _flush(chat_id):
     r = httpx.post(f"{BASE}/flush/{chat_id}", timeout=60)
     data = r.json()
     if data["status"] == "empty":
@@ -59,7 +57,7 @@ def flush(chat_id):
         print(f"情绪: {res['sentiment']}")
 
 
-def show_config():
+def _config():
     r = httpx.get(f"{BASE}/config", timeout=5)
     data = r.json()
     print(f"\nWS URL:    {data['ws_url']}")
@@ -83,15 +81,15 @@ def main():
     cmd = sys.argv[1]
     try:
         if cmd == "status":
-            status()
+            _status()
         elif cmd == "list":
-            list_chats()
+            _list()
         elif cmd == "show":
-            show(sys.argv[2])
+            _show(sys.argv[2])
         elif cmd == "flush":
-            flush(sys.argv[2])
+            _flush(sys.argv[2])
         elif cmd == "config":
-            show_config()
+            _config()
         else:
             print(f"未知命令: {cmd}")
             sys.exit(1)

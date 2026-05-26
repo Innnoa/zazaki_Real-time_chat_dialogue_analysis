@@ -1,0 +1,5 @@
+#!/home/zazaki/Projects/zazaki_Real-time_chat_dialogue_analysis/venv/bin/python3
+import sys
+sys.path.insert(0, "/home/zazaki/Projects/zazaki_Real-time_chat_dialogue_analysis")
+from src.cli import main
+main()
