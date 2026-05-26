@@ -9,6 +9,7 @@ from src.output import OutputWriter
 from src.ws_listener import connect_ws
 from src.name_resolver import NameResolver
 from src.control_server import ControlServer
+from src.store import MessageStore
 
 logger = logging.getLogger(__name__)
 
@@ -69,17 +70,19 @@ async def main():
     analyzer_engine = Analyzer(config.llm)
     output_writer = OutputWriter(data_dir=config.output.data_dir)
     name_resolver = NameResolver(config.ws.http_url, config.ws.http_token)
+    store = MessageStore()
     control = ControlServer(
         config=config,
         buffer=buffer,
         analyzer=analyzer_engine,
         output_writer=output_writer,
         name_resolver=name_resolver,
+        store=store,
     )
     await control.start(port=config.control.port)
 
     ws_task = asyncio.create_task(
-        connect_ws(config.ws.url, config.ws.access_token, buffer, config.filter.whitelist)
+        connect_ws(config.ws.url, config.ws.access_token, buffer, config.filter.whitelist, store)
     )
     preload_task = asyncio.create_task(preload_names(name_resolver, buffer))
     status_task = asyncio.create_task(status_logger(buffer, name_resolver))

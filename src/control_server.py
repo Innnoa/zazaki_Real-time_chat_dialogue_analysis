@@ -9,6 +9,7 @@ from src.buffer import MessageBuffer
 from src.analyzer import Analyzer
 from src.output import OutputWriter
 from src.name_resolver import NameResolver
+from src.store import MessageStore
 
 logger = logging.getLogger(__name__)
 
@@ -21,12 +22,14 @@ class ControlServer:
         analyzer: Analyzer,
         output_writer: OutputWriter,
         name_resolver: NameResolver,
+        store: MessageStore | None = None,
     ):
         self._cfg = config
         self._buffer = buffer
         self._analyzer = analyzer
         self._output = output_writer
         self._name_resolver = name_resolver
+        self._store = store
         self._results: dict[str, AnalysisResult] = {}
         self._last_flush: float = 0
         self._connected = False
@@ -105,7 +108,8 @@ class ControlServer:
         results = []
         for (_ct, _cid), messages in batches.items():
             name = self._name_resolver.resolve("group", chat_id)
-            result = await self._analyzer.analyze(messages, chat_name=name)
+            context = self._store.get_context("group", chat_id, 50) if self._store else None
+            result = await self._analyzer.analyze(messages, chat_name=name, context=context)
             if result:
                 self.store_result(chat_id, result, time.time())
                 raw = [

@@ -56,7 +56,10 @@ def _parse_onebot_message(raw: dict) -> Message | None:
     )
 
 
-async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whitelist: list[str]):
+from src.store import MessageStore
+
+
+async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whitelist: list[str], store: MessageStore | None = None):
     if access_token:
         url = url + ("&" if "?" in url else "?") + f"access_token={access_token}"
     logger.info(f"Chat whitelist: {whitelist if whitelist else '(all)'}")
@@ -74,6 +77,8 @@ async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whiteli
                             if whitelist and msg.chat_id not in whitelist:
                                 continue
                             buffer.add(msg)
+                            if store:
+                                store.insert(msg)
                     except json.JSONDecodeError:
                         logger.debug(f"Skipped non-JSON message: {raw_msg[:100]}")
                     except Exception:

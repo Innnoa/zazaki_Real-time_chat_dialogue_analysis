@@ -28,8 +28,14 @@ def _format_time(ts: int) -> str:
     return datetime.fromtimestamp(ts, tz=LOCAL_TZ).strftime("%H:%M:%S")
 
 
-def build_analysis_prompt(messages: list[Message]) -> str:
+def build_analysis_prompt(messages: list[Message], context: list[Message] | None = None) -> str:
     lines = []
+    if context:
+        lines.append("=== 上文回顾 ===")
+        for msg in context[-30:]:
+            time_str = _format_time(msg.time)
+            lines.append(f"[{time_str}] {msg.nickname}: {msg.text}")
+        lines.append("=== 当前消息 ===")
     for msg in messages:
         time_str = _format_time(msg.time)
         lines.append(f"[{time_str}] {msg.nickname}: {msg.text}")
@@ -46,9 +52,9 @@ class Analyzer:
         self._consecutive_failures = 0
 
     async def analyze(
-        self, messages: list[Message], chat_name: str = ""
+        self, messages: list[Message], chat_name: str = "", context: list[Message] | None = None
     ) -> AnalysisResult | None:
-        user_prompt = build_analysis_prompt(messages)
+        user_prompt = build_analysis_prompt(messages, context)
         base = messages[0]
 
         try:
