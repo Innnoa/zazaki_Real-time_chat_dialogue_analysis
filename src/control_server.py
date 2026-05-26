@@ -68,9 +68,11 @@ class ControlServer:
 
     async def _handle_list(self, request):
         items = []
-        for cid, result in sorted(self._results.items()):
+        sorted_items = sorted(self._results.items(), key=lambda x: int(x[0]) if x[0].isdigit() else x[0])
+        for idx, (cid, result) in enumerate(sorted_items):
             name = self._name_resolver.resolve("group", cid)
             items.append({
+                "index": idx + 1,
                 "id": cid,
                 "name": name,
                 "topic": result.topic_summary[:80] if result.topic_summary else "",

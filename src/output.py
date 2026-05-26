@@ -24,12 +24,12 @@ def format_console(result: AnalysisResult) -> str:
         lines.append(f"情绪: {colorize(result.sentiment)}")
     if result.knowledge_cards:
         lines.append("知识卡:")
-        for card in result.knowledge_cards:
-            lines.append(f"  • {colorize(card)}")
+        for i, card in enumerate(result.knowledge_cards, 1):
+            lines.append(f"  {i}. {colorize(card)}")
     if result.key_quotes:
         lines.append("关键引用:")
-        for quote in result.key_quotes:
-            lines.append(f"  > {colorize(quote)}")
+        for i, quote in enumerate(result.key_quotes, 1):
+            lines.append(f"  {i}. {colorize(quote)}")
     lines.append("─" * 80)
     return "\n".join(lines)
 

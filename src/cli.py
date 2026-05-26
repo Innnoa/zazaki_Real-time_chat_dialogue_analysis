@@ -27,7 +27,7 @@ def _list():
         console.print("[dim]暂无分析记录[/dim]")
         return
     for item in items:
-        console.print(f"\n[bold cyan][{item['name']}][/bold cyan]")
+        console.print(f"\n[bold cyan]{item['index']}. [{item['name']}][/bold cyan]")
         console.print(f"  {item['topic']}")
 
 
@@ -42,12 +42,12 @@ def _show(chat_id):
     console.print(f"[bold yellow]情绪[/bold yellow]: {colorize(data['sentiment'])}")
     if data["knowledge_cards"]:
         console.print("\n[bold yellow]知识卡[/bold yellow]:")
-        for card in data["knowledge_cards"]:
-            console.print(f"  [dim]•[/dim] {colorize(card)}")
+        for i, card in enumerate(data["knowledge_cards"], 1):
+            console.print(f"  [dim]{i}.[/dim] {colorize(card)}")
     if data["key_quotes"]:
         console.print("\n[bold yellow]关键引用[/bold yellow]:")
-        for q in data["key_quotes"]:
-            console.print(f"  [dim italic]> {colorize(q)}[/dim italic]")
+        for i, q in enumerate(data["key_quotes"], 1):
+            console.print(f"  [dim italic]{i}. {colorize(q)}[/dim italic]")
 
 
 def _flush(chat_id):
@@ -61,12 +61,12 @@ def _flush(chat_id):
         console.print(f"[bold yellow]情绪[/bold yellow]: {colorize(res['sentiment'])}")
         if res.get("knowledge_cards"):
             console.print("[bold yellow]知识卡[/bold yellow]:")
-            for card in res["knowledge_cards"]:
-                console.print(f"  [dim]•[/dim] {colorize(card)}")
+            for i, card in enumerate(res["knowledge_cards"], 1):
+                console.print(f"  [dim]{i}.[/dim] {colorize(card)}")
         if res.get("key_quotes"):
             console.print("[bold yellow]关键引用[/bold yellow]:")
-            for q in res["key_quotes"]:
-                console.print(f"  [dim italic]> {colorize(q)}[/dim italic]")
+            for i, q in enumerate(res["key_quotes"], 1):
+                console.print(f"  [dim italic]{i}. {colorize(q)}[/dim italic]")
 
 
 def _config():
