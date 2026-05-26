@@ -130,7 +130,7 @@ class ControlServer:
         })
 
     async def start(self, host: str = "127.0.0.1", port: int = 8899):
-        runner = web.AppRunner(self._app)
+        runner = web.AppRunner(self._app, access_log=None)
         await runner.setup()
         site = web.TCPSite(runner, host, port)
         await site.start()
