@@ -87,7 +87,7 @@ Footer .footer-key--key {
 
 SettingsScreen {
     align: center middle;
-    background: rgba(0, 0, 0, 60%);
+    background: #000000 60%;
 }
 
 SettingsScreen > Vertical {
@@ -150,7 +150,7 @@ SettingsScreen #settings_buttons {
 
 AddChatScreen {
     align: center middle;
-    background: rgba(0, 0, 0, 60%);
+    background: #000000 60%;
 }
 
 AddChatScreen > Vertical {
