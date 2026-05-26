@@ -1,0 +1,137 @@
+import json
+import logging
+import time
+
+from aiohttp import web
+
+from src.models import AppConfig, AnalysisResult
+from src.buffer import MessageBuffer
+from src.analyzer import Analyzer
+from src.output import OutputWriter
+from src.name_resolver import NameResolver
+
+logger = logging.getLogger(__name__)
+
+
+class ControlServer:
+    def __init__(
+        self,
+        config: AppConfig,
+        buffer: MessageBuffer,
+        analyzer: Analyzer,
+        output_writer: OutputWriter,
+        name_resolver: NameResolver,
+    ):
+        self._cfg = config
+        self._buffer = buffer
+        self._analyzer = analyzer
+        self._output = output_writer
+        self._name_resolver = name_resolver
+        self._results: dict[str, AnalysisResult] = {}
+        self._last_flush: float = 0
+        self._connected = False
+        self._app = web.Application()
+        self._setup_routes()
+
+    @property
+    def connected(self):
+        return self._connected
+
+    @connected.setter
+    def connected(self, val):
+        self._connected = val
+
+    def store_result(self, chat_id: str, result: AnalysisResult, ts: float):
+        self._results[chat_id] = result
+        self._last_flush = ts
+
+    def _setup_routes(self):
+        self._app.router.add_get("/status", self._handle_status)
+        self._app.router.add_get("/list", self._handle_list)
+        self._app.router.add_get("/show/{chat_id}", self._handle_show)
+        self._app.router.add_post("/flush/{chat_id}", self._handle_flush)
+        self._app.router.add_get("/config", self._handle_config)
+
+    async def _handle_status(self, request):
+        buf_status = self._buffer.status()
+        resolved = {}
+        for cid, count in buf_status.items():
+            name = self._name_resolver.resolve("group", cid)
+            resolved[name] = {"id": cid, "pending": count}
+        return web.json_response({
+            "connected": self._connected,
+            "flush_interval": self._cfg.buffer.flush_interval,
+            "pending_chats": len(buf_status),
+            "total_pending": sum(buf_status.values()),
+            "chats": resolved,
+        })
+
+    async def _handle_list(self, request):
+        items = []
+        for cid, result in sorted(self._results.items()):
+            name = self._name_resolver.resolve("group", cid)
+            items.append({
+                "id": cid,
+                "name": name,
+                "topic": result.topic_summary[:80] if result.topic_summary else "",
+                "sentiment": result.sentiment[:40] if result.sentiment else "",
+            })
+        return web.json_response(items)
+
+    async def _handle_show(self, request):
+        chat_id = request.match_info["chat_id"]
+        result = self._results.get(chat_id)
+        if not result:
+            return web.json_response({"error": "no analysis for this group"}, status=404)
+        name = self._name_resolver.resolve("group", chat_id)
+        return web.json_response({
+            "id": chat_id,
+            "name": name,
+            "topic_summary": result.topic_summary,
+            "sentiment": result.sentiment,
+            "knowledge_cards": result.knowledge_cards,
+            "key_quotes": result.key_quotes,
+        })
+
+    async def _handle_flush(self, request):
+        chat_id = request.match_info["chat_id"]
+        batches = await self._buffer.flush_one("group", chat_id)
+        if not batches:
+            return web.json_response({"status": "empty", "message": f"no pending messages for {chat_id}"})
+
+        results = []
+        for (_ct, _cid), messages in batches.items():
+            name = self._name_resolver.resolve("group", chat_id)
+            result = await self._analyzer.analyze(messages, chat_name=name)
+            if result:
+                self.store_result(chat_id, result, time.time())
+                raw = [
+                    {"nickname": m.nickname, "text": m.text, "time": m.time}
+                    for m in messages
+                ]
+                self._output.write(result, raw)
+                results.append({
+                    "topic_summary": result.topic_summary,
+                    "sentiment": result.sentiment,
+                    "knowledge_cards": result.knowledge_cards,
+                    "key_quotes": result.key_quotes,
+                })
+
+        return web.json_response({"status": "ok", "results": results})
+
+    async def _handle_config(self, request):
+        return web.json_response({
+            "ws_url": self._cfg.ws.url,
+            "model": self._cfg.llm.model,
+            "base_url": self._cfg.llm.base_url,
+            "flush_interval": self._cfg.buffer.flush_interval,
+            "whitelist": self._cfg.filter.whitelist,
+            "data_dir": self._cfg.output.data_dir,
+        })
+
+    async def start(self, host: str = "127.0.0.1", port: int = 8899):
+        runner = web.AppRunner(self._app)
+        await runner.setup()
+        site = web.TCPSite(runner, host, port)
+        await site.start()
+        logger.info(f"Control server listening on {host}:{port}")

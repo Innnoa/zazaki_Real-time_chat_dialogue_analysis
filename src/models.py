@@ -58,9 +58,15 @@ class OutputConfig:
 
 
 @dataclass
+class ControlConfig:
+    port: int = 8899
+
+
+@dataclass
 class AppConfig:
     ws: WSConfig = field(default_factory=WSConfig)
     buffer: BufferConfig = field(default_factory=BufferConfig)
     filter: FilterConfig = field(default_factory=FilterConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     output: OutputConfig = field(default_factory=OutputConfig)
+    control: ControlConfig = field(default_factory=ControlConfig)

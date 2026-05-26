@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from src.models import AppConfig, WSConfig, BufferConfig, FilterConfig, LLMConfig, OutputConfig
+from src.models import AppConfig, WSConfig, BufferConfig, FilterConfig, LLMConfig, OutputConfig, ControlConfig
 
 _ENV_VAR_RE = re.compile(r"\$\{(\w+)\}")
 
@@ -35,6 +35,7 @@ def load_config(path: str = "config.yaml") -> AppConfig:
     filter_raw = raw.get("filter", {})
     llm_raw = raw.get("llm", {})
     output_raw = raw.get("output", {})
+    control_raw = raw.get("control", {})
 
     ws = WSConfig(
         url=ws_raw.get("url", "ws://localhost:3001"),
@@ -55,8 +56,9 @@ def load_config(path: str = "config.yaml") -> AppConfig:
         whitelist=[str(i) for i in filter_raw.get("whitelist", [])],
     )
     output = OutputConfig(data_dir=output_raw.get("data_dir", "data"))
+    control = ControlConfig(port=control_raw.get("port", 8899))
 
-    return AppConfig(ws=ws, buffer=buffer, filter=filter_cfg, llm=llm, output=output)
+    return AppConfig(ws=ws, buffer=buffer, filter=filter_cfg, llm=llm, output=output, control=control)
 
 
 def save_config(config: AppConfig, path: str = "config.yaml"):
@@ -81,6 +83,9 @@ def save_config(config: AppConfig, path: str = "config.yaml"):
         },
         "output": {
             "data_dir": config.output.data_dir,
+        },
+        "control": {
+            "port": config.control.port,
         },
     }
     with open(path, "w") as f:

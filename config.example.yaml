@@ -20,3 +20,6 @@ llm:
 
 output:
   data_dir: "data"
+
+control:
+  port: 8899
