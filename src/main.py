@@ -1,52 +1,16 @@
 import asyncio
 import logging
 import signal
-import time
 
 from src.config import load_config
 from src.buffer import MessageBuffer
 from src.analyzer import Analyzer
-from src.output import OutputWriter, format_console
+from src.output import OutputWriter
 from src.ws_listener import connect_ws
 from src.name_resolver import NameResolver
 from src.control_server import ControlServer
 
 logger = logging.getLogger(__name__)
-
-
-async def flush_loop(
-    buffer: MessageBuffer,
-    analyzer: Analyzer,
-    output: OutputWriter,
-    name_resolver: NameResolver,
-    control: ControlServer,
-    interval: int,
-):
-    while True:
-        await asyncio.sleep(interval)
-        batches = await buffer.flush()
-        if not batches:
-            continue
-
-        for (chat_type, chat_id), messages in batches.items():
-            name = name_resolver.resolve(chat_type, chat_id)
-            try:
-                result = await analyzer.analyze(messages, chat_name=name)
-                if result is None:
-                    continue
-
-                result.chat_name = name
-                text = format_console(result)
-                print(text)
-
-                raw_messages = [
-                    {"nickname": m.nickname, "text": m.text, "time": m.time}
-                    for m in messages
-                ]
-                output.write(result, raw_messages)
-                control.store_result(chat_id, result, time.time())
-            except Exception:
-                logger.exception(f"Analysis failed for {chat_type}:{chat_id}")
 
 
 async def preload_names(name_resolver: NameResolver, buffer: MessageBuffer):
@@ -65,6 +29,8 @@ async def main():
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx").propagate = False
 
     config = load_config()
 
@@ -86,9 +52,6 @@ async def main():
     ws_task = asyncio.create_task(
         connect_ws(config.ws.url, config.ws.access_token, buffer, config.filter.whitelist)
     )
-    flush_task = asyncio.create_task(
-        flush_loop(buffer, analyzer_engine, output_writer, name_resolver, control, config.buffer.flush_interval)
-    )
     preload_task = asyncio.create_task(preload_names(name_resolver, buffer))
 
     stop_event = asyncio.Event()
@@ -104,14 +67,9 @@ async def main():
     await stop_event.wait()
 
     ws_task.cancel()
-    flush_task.cancel()
     preload_task.cancel()
     try:
         await ws_task
-    except asyncio.CancelledError:
-        pass
-    try:
-        await flush_task
     except asyncio.CancelledError:
         pass
 
