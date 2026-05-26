@@ -171,6 +171,9 @@ def main():
             console.print(f"\n[#f38ba8]未知命令:[/#f38ba8] {cmd}")
             _usage()
             sys.exit(1)
+    except KeyboardInterrupt:
+        console.print("\n[#6c7086]已取消[/#6c7086]")
+        sys.exit(0)
     except httpx.ConnectError:
         console.print("[#f38ba8]错误: 无法连接到后台服务，请先启动 python run.py[/#f38ba8]")
         sys.exit(1)
