@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 async def preload_names(name_resolver: NameResolver, buffer: MessageBuffer):
     seen = set()
     while True:
-        await asyncio.sleep(10)
+        await asyncio.sleep(3)
         for chat_id in buffer.status():
             if chat_id not in seen:
                 seen.add(chat_id)

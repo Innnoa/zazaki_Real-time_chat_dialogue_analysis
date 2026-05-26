@@ -1,6 +1,6 @@
+import asyncio
 import json
 import logging
-import asyncio
 
 import websockets
 from websockets.asyncio.client import ClientConnection
@@ -57,9 +57,10 @@ def _parse_onebot_message(raw: dict) -> Message | None:
 
 
 from src.store import MessageStore
+from src.name_resolver import NameResolver
 
 
-async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whitelist: list[str], store: MessageStore | None = None):
+async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whitelist: list[str], store: MessageStore | None = None, name_resolver: NameResolver | None = None):
     if access_token:
         url = url + ("&" if "?" in url else "?") + f"access_token={access_token}"
     logger.info(f"Chat whitelist: {whitelist if whitelist else '(all)'}")
@@ -79,6 +80,8 @@ async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whiteli
                             buffer.add(msg)
                             if store:
                                 store.insert(msg)
+                            if name_resolver and msg.chat_type == "group":
+                                asyncio.create_task(name_resolver.get_group_name(msg.chat_id))
                     except json.JSONDecodeError:
                         logger.debug(f"Skipped non-JSON message: {raw_msg[:100]}")
                     except Exception:
