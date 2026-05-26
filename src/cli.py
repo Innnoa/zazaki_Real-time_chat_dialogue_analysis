@@ -13,7 +13,7 @@ def _status():
     if data["chats"]:
         print("\n群聊缓存:")
         for name, info in data["chats"].items():
-            print(f"  {name}  [{info['pending']} 条待处理]")
+            print(f"  [{info['id']}] {name}  [{info['pending']} 条待处理]")
 
 
 def _list():

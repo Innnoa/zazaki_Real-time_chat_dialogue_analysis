@@ -53,16 +53,16 @@ class ControlServer:
         self._app.router.add_get("/config", self._handle_config)
 
     async def _handle_status(self, request):
-        buf_status = self._buffer.status()
+        bstatus = self._buffer.status()
         resolved = {}
-        for cid, count in buf_status.items():
+        for cid, count in bstatus.items():
             name = self._name_resolver.resolve("group", cid)
             resolved[name] = {"id": cid, "pending": count}
         return web.json_response({
-            "connected": self._connected,
+            "connected": bool(bstatus),
             "flush_interval": self._cfg.buffer.flush_interval,
-            "pending_chats": len(buf_status),
-            "total_pending": sum(buf_status.values()),
+            "pending_chats": len(bstatus),
+            "total_pending": sum(bstatus.values()),
             "chats": resolved,
         })
 
