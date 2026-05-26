@@ -61,7 +61,7 @@ def _show(chat_id):
 
 
 def _flush(chat_id):
-    r = httpx.post(f"{BASE}/flush/{chat_id}", timeout=60)
+    r = httpx.post(f"{BASE}/flush/{chat_id}", timeout=120)
     data = r.json()
     if data["status"] == "empty":
         console.print(f"[#6c7086]{data['message']}[/#6c7086]")
@@ -174,6 +174,9 @@ def main():
     except KeyboardInterrupt:
         console.print("\n[#6c7086]已取消[/#6c7086]")
         sys.exit(0)
+    except httpx.ReadTimeout:
+        console.print("[#f38ba8]错误: 请求超时，LLM API 响应过慢[/#f38ba8]")
+        sys.exit(1)
     except httpx.ConnectError:
         console.print("[#f38ba8]错误: 无法连接到后台服务，请先启动 python run.py[/#f38ba8]")
         sys.exit(1)
