@@ -33,6 +33,7 @@ class ControlServer:
         self._store = store
         self._results: dict[str, AnalysisResult] = {}
         self._learn_results: dict[str, LearnResult] = {}
+        self._last_learn_at: dict[str, float] = {}
         self._last_flush: float = 0
         self._connected = False
         self._app = web.Application()
@@ -137,12 +138,14 @@ class ControlServer:
             return web.json_response({"status": "empty", "message": f"no pending messages for {chat_id}"})
 
         context = self._store.get_context("group", chat_id, 200) if self._store else None
+        prev = self._learn_results.get(chat_id)
         results = []
         for (_ct, _cid), messages in batches.items():
             name = self._name_resolver.resolve("group", chat_id)
-            result = await self._analyzer.analyze_learn(messages, chat_name=name, context=context)
+            result = await self._analyzer.analyze_learn(messages, chat_name=name, context=context, prev_learn=prev)
             if result:
                 self._learn_results[chat_id] = result
+                self._last_learn_at[chat_id] = time.time()
                 results.append({
                     "topic": result.topic,
                     "concepts": result.concepts,

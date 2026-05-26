@@ -120,9 +120,17 @@ class Analyzer:
         )
 
     async def analyze_learn(
-        self, messages: list[Message], chat_name: str = "", context: list[Message] | None = None
+        self, messages: list[Message], chat_name: str = "", context: list[Message] | None = None, prev_learn: LearnResult | None = None
     ) -> LearnResult | None:
         user_prompt = build_analysis_prompt(messages, context)
+        if prev_learn:
+            prev_text = json.dumps({
+                "topic": prev_learn.topic,
+                "concepts": prev_learn.concepts,
+                "tools": prev_learn.tools,
+                "insights": prev_learn.insights,
+            }, ensure_ascii=False)
+            user_prompt = f"=== 上次学习记录 ===\n{prev_text}\n\n" + user_prompt
         base = messages[0] if messages else None
 
         try:
