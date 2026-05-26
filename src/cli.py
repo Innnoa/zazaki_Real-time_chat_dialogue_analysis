@@ -21,23 +21,23 @@ def _resolve_chat_id(arg: str) -> str:
 def _status():
     r = httpx.get(f"{BASE}/status", timeout=5)
     data = r.json()
-    console.print(f"\n连接: {'[green]已连接[/green]' if data['connected'] else '[red]未连接[/red]'}")
+    console.print(f"\n连接: {'[#a6e3a1]已连接[/#a6e3a1]' if data['connected'] else '[#f38ba8]未连接[/#f38ba8]'}")
     console.print(f"Flush 间隔: {data['flush_interval']}s")
     console.print(f"待分析消息: {data['total_pending']} 条 ({data['pending_chats']} 个群)")
     if data["chats"]:
-        console.print("\n[bold]群聊缓存:[/bold]")
+        console.print("\n[bold #f9e2af]群聊缓存:[/bold #f9e2af]")
         for i, chat in enumerate(data["chats"], 1):
-            console.print(f"  [dim]{i}.[/dim] [{chat['id']}] {chat['name']}  [[cyan]{chat['pending']}[/cyan] 条待处理]")
+            console.print(f"  [#6c7086]{i}.[/#6c7086] [{chat['id']}] {chat['name']}  [[#94e2d5]{chat['pending']}[/#94e2d5] 条待处理]")
 
 
 def _list():
     r = httpx.get(f"{BASE}/list", timeout=5)
     items = r.json()
     if not items:
-        console.print("[dim]暂无分析记录[/dim]")
+        console.print("[#6c7086]暂无分析记录[/#6c7086]")
         return
     for item in items:
-        console.print(f"\n[bold cyan]{item['index']}. [{item['name']}][/bold cyan]")
+        console.print(f"\n[bold #cba6f7]{item['index']}. [{item['name']}][/bold #cba6f7]")
         console.print(f"  {item['topic']}")
 
 
@@ -47,17 +47,17 @@ def _show(chat_id):
         console.print(f"[dim]群 {chat_id} 暂无分析记录[/dim]")
         return
     data = r.json()
-    console.print(f"\n[bold cyan]━━━ {data['name']} ━━━[/bold cyan]")
-    console.print(f"\n[bold yellow]话题[/bold yellow]: {colorize(data['topic_summary'])}")
-    console.print(f"[bold yellow]情绪[/bold yellow]: {colorize(data['sentiment'])}")
+    console.print(f"\n[bold #cba6f7]━━━ {data['name']} ━━━[/bold #cba6f7]")
+    console.print(f"\n[bold #f9e2af]话题[/bold #f9e2af]: {colorize(data['topic_summary'])}")
+    console.print(f"[bold #f9e2af]情绪[/bold #f9e2af]: {colorize(data['sentiment'])}")
     if data["knowledge_cards"]:
-        console.print("\n[bold yellow]知识卡[/bold yellow]:")
+        console.print("\n[bold #f9e2af]知识卡[/bold #f9e2af]:")
         for i, card in enumerate(data["knowledge_cards"], 1):
-            console.print(f"  [dim]{i}.[/dim] {colorize(card)}")
+            console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(card)}")
     if data["key_quotes"]:
-        console.print("\n[bold yellow]关键引用[/bold yellow]:")
+        console.print("\n[bold #f9e2af]关键引用[/bold #f9e2af]:")
         for i, q in enumerate(data["key_quotes"], 1):
-            console.print(f"  [dim italic]{i}. {colorize(q)}[/dim italic]")
+            console.print(f"  [#6c7086 italic]{i}. {colorize(q)}[/#6c7086 italic]")
 
 
 def _flush(chat_id):
@@ -67,16 +67,16 @@ def _flush(chat_id):
         console.print(f"[dim]{data['message']}[/dim]")
         return
     for res in data["results"]:
-        console.print(f"\n[bold yellow]话题[/bold yellow]: {colorize(res['topic_summary'])}")
-        console.print(f"[bold yellow]情绪[/bold yellow]: {colorize(res['sentiment'])}")
+        console.print(f"\n[bold #f9e2af]话题[/bold #f9e2af]: {colorize(res['topic_summary'])}")
+        console.print(f"[bold #f9e2af]情绪[/bold #f9e2af]: {colorize(res['sentiment'])}")
         if res.get("knowledge_cards"):
-            console.print("[bold yellow]知识卡[/bold yellow]:")
+            console.print("[bold #f9e2af]知识卡[/bold #f9e2af]:")
             for i, card in enumerate(res["knowledge_cards"], 1):
-                console.print(f"  [dim]{i}.[/dim] {colorize(card)}")
+                console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(card)}")
         if res.get("key_quotes"):
-            console.print("[bold yellow]关键引用[/bold yellow]:")
+            console.print("[bold #f9e2af]关键引用[/bold #f9e2af]:")
             for i, q in enumerate(res["key_quotes"], 1):
-                console.print(f"  [dim italic]{i}. {colorize(q)}[/dim italic]")
+                console.print(f"  [#6c7086 italic]{i}. {colorize(q)}[/#6c7086 italic]")
 
 
 def _config():

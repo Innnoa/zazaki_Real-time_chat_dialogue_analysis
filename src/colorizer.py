@@ -2,9 +2,9 @@ import hashlib
 import re
 
 COLORS = [
-    "#f0c040", "#7ee787", "#d2a8ff", "#ffa657", "#58a6ff",
-    "#ff7b72", "#a5d6ff", "#56d364", "#f778ba", "#79c0ff",
-    "#e3b341", "#3fb950", "#db6d28", "#bc8cff", "#39d353",
+    "#f5c2e7", "#cba6f7", "#89b4fa", "#94e2d5", "#a6e3a1",
+    "#fab387", "#f9e2af", "#f38ba8", "#74c7ec", "#b4befe",
+    "#eba0ac", "#89dceb", "#f5e0dc", "#f2cdcd", "#a6adc8",
 ]
 
 _NAME_RE = re.compile(r"@(\S+)")
