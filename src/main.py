@@ -46,6 +46,8 @@ async def status_logger(buffer: MessageBuffer, name_resolver: NameResolver):
 
         if lines:
             logger.info(f"消息采集: 最近 1 分钟新增 {diff} 条 | 总计 {total} 条\n" + "\n".join(lines))
+        elif total > 0:
+            logger.info(f"消息采集: 无新消息 | 总计 {total} 条待分析")
 
         last_status = dict(status)
 
@@ -57,7 +59,7 @@ async def main():
         datefmt="%Y-%m-%d %H:%M:%S",
     )
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    logging.getLogger("httpx").propagate = False
+    logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
 
     config = load_config()
 
