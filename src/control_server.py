@@ -139,6 +139,9 @@ class ControlServer:
 
         context = self._store.get_context("group", chat_id, 200) if self._store else None
         prev = self._learn_results.get(chat_id)
+        last_at = self._last_learn_at.get(chat_id, 0)
+        if time.time() - last_at > 3600:
+            prev = None
         results = []
         for (_ct, _cid), messages in batches.items():
             name = self._name_resolver.resolve("group", chat_id)
