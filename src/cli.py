@@ -44,7 +44,7 @@ def _list():
 def _show(chat_id):
     r = httpx.get(f"{BASE}/show/{chat_id}", timeout=5)
     if r.status_code == 404:
-        console.print(f"[dim]群 {chat_id} 暂无分析记录[/dim]")
+        console.print(f"[#6c7086]群 {chat_id} 暂无分析记录[/#6c7086]")
         return
     data = r.json()
     console.print(f"\n[bold #cba6f7]━━━ {data['name']} ━━━[/bold #cba6f7]")
@@ -64,7 +64,7 @@ def _flush(chat_id):
     r = httpx.post(f"{BASE}/flush/{chat_id}", timeout=60)
     data = r.json()
     if data["status"] == "empty":
-        console.print(f"[dim]{data['message']}[/dim]")
+        console.print(f"[#6c7086]{data['message']}[/#6c7086]")
         return
     for res in data["results"]:
         console.print(f"\n[bold #f9e2af]话题[/bold #f9e2af]: {colorize(res['topic_summary'])}")
@@ -82,23 +82,28 @@ def _flush(chat_id):
 def _config():
     r = httpx.get(f"{BASE}/config", timeout=5)
     data = r.json()
-    print(f"\nWS URL:    {data['ws_url']}")
-    print(f"Model:     {data['model']}")
-    print(f"Base URL:  {data['base_url']}")
-    print(f"间隔:      {data['flush_interval']}s")
-    print(f"白名单:    {', '.join(data['whitelist']) or '(全部)'}")
-    print(f"数据目录:  {data['data_dir']}")
+    console.print(f"\nWS URL:    {data['ws_url']}")
+    console.print(f"Model:     {data['model']}")
+    console.print(f"Base URL:  {data['base_url']}")
+    console.print(f"间隔:      {data['flush_interval']}s")
+    console.print(f"白名单:    {', '.join(data['whitelist']) or '(全部)'}")
+    console.print(f"数据目录:  {data['data_dir']}")
+
+
+def _usage():
+    console.print("\n[bold]用法:[/bold] qq-analyzer <命令> [参数]\n")
+    console.print("  [#cba6f7]status[/#cba6f7]          查看服务状态与各群消息缓存")
+    console.print("  [#cba6f7]list[/#cba6f7]            列出所有群的最新分析记录")
+    console.print("  [#cba6f7]show[/#cba6f7] <群号|编号>  查看某群的完整分析")
+    console.print("  [#cba6f7]flush[/#cba6f7] <群号|编号> 立即触发 AI 分析某群")
+    console.print("  [#cba6f7]config[/#cba6f7]          查看当前配置\n")
+    console.print("[#6c7086]支持 -h / --help / help 或直接回车查看帮助[/#6c7086]")
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("用法: qq-analyzer <命令> [参数]")
-        print("  status          查看状态")
-        print("  list            列出所有群分析记录")
-        print("  show <群号>     查看某群最新分析")
-        print("  flush <群号>    立即分析某群")
-        print("  config          查看当前配置")
-        sys.exit(1)
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
+        _usage()
+        return
 
     cmd = sys.argv[1]
     try:
@@ -113,13 +118,14 @@ def main():
         elif cmd == "config":
             _config()
         else:
-            print(f"未知命令: {cmd}")
+            console.print(f"\n[#f38ba8]未知命令:[/#f38ba8] {cmd}")
+            _usage()
             sys.exit(1)
     except httpx.ConnectError:
-        print("错误: 无法连接到后台服务，请先启动 python run.py")
+        console.print("[#f38ba8]错误: 无法连接到后台服务，请先启动 python run.py[/#f38ba8]")
         sys.exit(1)
     except IndexError:
-        print(f"错误: {cmd} 需要参数")
+        console.print(f"[#f38ba8]错误: {cmd} 需要参数[/#f38ba8]")
         sys.exit(1)
 
 
