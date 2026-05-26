@@ -8,6 +8,16 @@ console = Console()
 BASE = "http://127.0.0.1:8899"
 
 
+def _resolve_chat_id(arg: str) -> str:
+    if arg.isdigit():
+        r = httpx.get(f"{BASE}/status", timeout=5)
+        data = r.json()
+        for i, chat in enumerate(data.get("chats", []), 1):
+            if str(i) == arg:
+                return chat["id"]
+    return arg
+
+
 def _status():
     r = httpx.get(f"{BASE}/status", timeout=5)
     data = r.json()
@@ -97,9 +107,9 @@ def main():
         elif cmd == "list":
             _list()
         elif cmd == "show":
-            _show(sys.argv[2])
+            _show(_resolve_chat_id(sys.argv[2]))
         elif cmd == "flush":
-            _flush(sys.argv[2])
+            _flush(_resolve_chat_id(sys.argv[2]))
         elif cmd == "config":
             _config()
         else:
