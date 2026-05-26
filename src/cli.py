@@ -80,7 +80,7 @@ def _flush(chat_id):
 
 
 def _learn(chat_id):
-    r = httpx.post(f"{BASE}/learn/{chat_id}", timeout=90)
+    r = httpx.post(f"{BASE}/learn/{chat_id}", timeout=120)
     data = r.json()
     if data["status"] == "empty":
         console.print(f"[#6c7086]{data['message']}[/#6c7086]")

@@ -142,7 +142,7 @@ class Analyzer:
                 ],
                 temperature=self._config.temperature,
                 max_tokens=self._config.max_tokens,
-                timeout=60,
+                timeout=120,
             )
         except Exception as e:
             self._consecutive_failures += 1
