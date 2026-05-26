@@ -54,16 +54,17 @@ class ControlServer:
 
     async def _handle_status(self, request):
         bstatus = self._buffer.status()
-        resolved = {}
-        for cid, count in bstatus.items():
+        chats = []
+        for cid in sorted(bstatus, key=lambda x: int(x) if x.isdigit() else x):
+            count = bstatus[cid]
             name = self._name_resolver.resolve("group", cid)
-            resolved[name] = {"id": cid, "pending": count}
+            chats.append({"id": cid, "name": name, "pending": count})
         return web.json_response({
             "connected": bool(bstatus),
             "flush_interval": self._cfg.buffer.flush_interval,
             "pending_chats": len(bstatus),
             "total_pending": sum(bstatus.values()),
-            "chats": resolved,
+            "chats": chats,
         })
 
     async def _handle_list(self, request):

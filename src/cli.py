@@ -11,13 +11,13 @@ BASE = "http://127.0.0.1:8899"
 def _status():
     r = httpx.get(f"{BASE}/status", timeout=5)
     data = r.json()
-    print(f"\n连接: {'[已连接]' if data['connected'] else '[未连接]'}")
-    print(f"Flush 间隔: {data['flush_interval']}s")
-    print(f"待分析消息: {data['total_pending']} 条 ({data['pending_chats']} 个群)")
+    console.print(f"\n连接: {'[green]已连接[/green]' if data['connected'] else '[red]未连接[/red]'}")
+    console.print(f"Flush 间隔: {data['flush_interval']}s")
+    console.print(f"待分析消息: {data['total_pending']} 条 ({data['pending_chats']} 个群)")
     if data["chats"]:
-        print("\n群聊缓存:")
-        for name, info in data["chats"].items():
-            print(f"  [{info['id']}] {name}  [{info['pending']} 条待处理]")
+        console.print("\n[bold]群聊缓存:[/bold]")
+        for i, chat in enumerate(data["chats"], 1):
+            console.print(f"  [dim]{i}.[/dim] [{chat['id']}] {chat['name']}  [[cyan]{chat['pending']}[/cyan] 条待处理]")
 
 
 def _list():
