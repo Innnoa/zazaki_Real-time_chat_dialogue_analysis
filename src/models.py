@@ -25,6 +25,19 @@ class AnalysisResult:
 
 
 @dataclass
+class LearnResult:
+    chat_type: str
+    chat_id: str
+    chat_name: str
+    topic: str = ""
+    concepts: list[str] = field(default_factory=list)
+    code_snippets: list[str] = field(default_factory=list)
+    tools: list[str] = field(default_factory=list)
+    insights: list[str] = field(default_factory=list)
+    references: list[str] = field(default_factory=list)
+
+
+@dataclass
 class WSConfig:
     url: str = "ws://localhost:3001"
     access_token: str = ""

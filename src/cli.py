@@ -79,6 +79,50 @@ def _flush(chat_id):
                 console.print(f"  [#6c7086 italic]{i}. {colorize(q)}[/#6c7086 italic]")
 
 
+def _learn(chat_id):
+    r = httpx.post(f"{BASE}/learn/{chat_id}", timeout=90)
+    data = r.json()
+    if data["status"] == "empty":
+        console.print(f"[#6c7086]{data['message']}[/#6c7086]")
+        return
+    _print_learn(data["results"])
+
+
+def _learn_show(chat_id):
+    r = httpx.get(f"{BASE}/learn/{chat_id}", timeout=5)
+    if r.status_code == 404:
+        console.print(f"[#6c7086]群 {chat_id} 暂无学习分析[/#6c7086]")
+        return
+    _print_learn([r.json()])
+
+
+def _print_learn(results: list[dict]):
+    for res in results:
+        console.print(f"\n[bold #cba6f7]═══ 技术学习分析 [{res.get('name', '')}] ═══[/bold #cba6f7]")
+        if res.get("topic"):
+            console.print(f"\n[bold #f9e2af]主题[/bold #f9e2af]: {colorize(res['topic'])}")
+        if res.get("concepts"):
+            console.print(f"\n[bold #89b4fa]概念与方法[/bold #89b4fa]:")
+            for i, c in enumerate(res["concepts"], 1):
+                console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(c)}")
+        if res.get("code_snippets"):
+            console.print(f"\n[bold #a6e3a1]代码 / 命令[/bold #a6e3a1]:")
+            for i, s in enumerate(res["code_snippets"], 1):
+                console.print(f"  [#6c7086]{i}.[/#6c7086] [#45475a]{s}[/#45475a]")
+        if res.get("tools"):
+            console.print(f"\n[bold #94e2d5]工具 / 资源[/bold #94e2d5]:")
+            for i, t in enumerate(res["tools"], 1):
+                console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(t)}")
+        if res.get("insights"):
+            console.print(f"\n[bold #fab387]经验与观点[/bold #fab387]:")
+            for i, ins in enumerate(res["insights"], 1):
+                console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(ins)}")
+        if res.get("references"):
+            console.print(f"\n[bold #d2a8ff]原话摘录[/bold #d2a8ff]:")
+            for i, ref in enumerate(res["references"], 1):
+                console.print(f"  [#6c7086 italic]{i}. {colorize(ref)}[/#6c7086 italic]")
+
+
 def _config():
     r = httpx.get(f"{BASE}/config", timeout=5)
     data = r.json()
@@ -96,6 +140,8 @@ def _usage():
     console.print("  [#cba6f7]list[/#cba6f7]            列出所有群的最新分析记录")
     console.print("  [#cba6f7]show[/#cba6f7] <群号|编号>  查看某群的完整分析")
     console.print("  [#cba6f7]flush[/#cba6f7] <群号|编号> 立即触发 AI 分析某群")
+    console.print("  [#cba6f7]learn[/#cba6f7] <群号|编号> 技术学习分析（读更多上下文）")
+    console.print("  [#cba6f7]learn-show[/#cba6f7] <群号>  查看学习分析结果")
     console.print("  [#cba6f7]config[/#cba6f7]          查看当前配置\n")
     console.print("[#6c7086]支持 -h / --help / help 或直接回车查看帮助[/#6c7086]")
 
@@ -115,6 +161,10 @@ def main():
             _show(_resolve_chat_id(sys.argv[2]))
         elif cmd == "flush":
             _flush(_resolve_chat_id(sys.argv[2]))
+        elif cmd == "learn":
+            _learn(_resolve_chat_id(sys.argv[2]))
+        elif cmd == "learn-show":
+            _learn_show(_resolve_chat_id(sys.argv[2]))
         elif cmd == "config":
             _config()
         else:

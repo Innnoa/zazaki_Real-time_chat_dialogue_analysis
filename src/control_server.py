@@ -5,6 +5,7 @@ import time
 from aiohttp import web
 
 from src.models import AppConfig, AnalysisResult
+from src.models import LearnResult
 from src.buffer import MessageBuffer
 from src.analyzer import Analyzer
 from src.output import OutputWriter
@@ -31,6 +32,7 @@ class ControlServer:
         self._name_resolver = name_resolver
         self._store = store
         self._results: dict[str, AnalysisResult] = {}
+        self._learn_results: dict[str, LearnResult] = {}
         self._last_flush: float = 0
         self._connected = False
         self._app = web.Application()
@@ -54,6 +56,8 @@ class ControlServer:
         self._app.router.add_get("/show/{chat_id}", self._handle_show)
         self._app.router.add_post("/flush/{chat_id}", self._handle_flush)
         self._app.router.add_get("/config", self._handle_config)
+        self._app.router.add_post("/learn/{chat_id}", self._handle_learn_flush)
+        self._app.router.add_get("/learn/{chat_id}", self._handle_learn_show)
 
     async def _handle_status(self, request):
         bstatus = self._buffer.status()
@@ -125,6 +129,47 @@ class ControlServer:
                 })
 
         return web.json_response({"status": "ok", "results": results})
+
+    async def _handle_learn_flush(self, request):
+        chat_id = request.match_info["chat_id"]
+        batches = await self._buffer.flush_one("group", chat_id)
+        if not batches:
+            return web.json_response({"status": "empty", "message": f"no pending messages for {chat_id}"})
+
+        context = self._store.get_context("group", chat_id, 200) if self._store else None
+        results = []
+        for (_ct, _cid), messages in batches.items():
+            name = self._name_resolver.resolve("group", chat_id)
+            result = await self._analyzer.analyze_learn(messages, chat_name=name, context=context)
+            if result:
+                self._learn_results[chat_id] = result
+                results.append({
+                    "topic": result.topic,
+                    "concepts": result.concepts,
+                    "code_snippets": result.code_snippets,
+                    "tools": result.tools,
+                    "insights": result.insights,
+                    "references": result.references,
+                })
+
+        return web.json_response({"status": "ok", "results": results})
+
+    async def _handle_learn_show(self, request):
+        chat_id = request.match_info["chat_id"]
+        result = self._learn_results.get(chat_id)
+        if not result:
+            return web.json_response({"error": "no learn result for this group"}, status=404)
+        name = self._name_resolver.resolve("group", chat_id)
+        return web.json_response({
+            "id": chat_id,
+            "name": name,
+            "topic": result.topic,
+            "concepts": result.concepts,
+            "code_snippets": result.code_snippets,
+            "tools": result.tools,
+            "insights": result.insights,
+            "references": result.references,
+        })
 
     async def _handle_config(self, request):
         return web.json_response({
