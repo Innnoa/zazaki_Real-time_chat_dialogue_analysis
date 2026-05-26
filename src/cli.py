@@ -1,6 +1,10 @@
 import sys
 import httpx
+from rich.console import Console
 
+from src.colorizer import colorize
+
+console = Console()
 BASE = "http://127.0.0.1:8899"
 
 
@@ -20,41 +24,49 @@ def _list():
     r = httpx.get(f"{BASE}/list", timeout=5)
     items = r.json()
     if not items:
-        print("暂无分析记录")
+        console.print("[dim]暂无分析记录[/dim]")
         return
     for item in items:
-        print(f"\n[{item['name']}]")
-        print(f"  {item['topic']}")
+        console.print(f"\n[bold cyan][{item['name']}][/bold cyan]")
+        console.print(f"  {item['topic']}")
 
 
 def _show(chat_id):
     r = httpx.get(f"{BASE}/show/{chat_id}", timeout=5)
     if r.status_code == 404:
-        print(f"群 {chat_id} 暂无分析记录")
+        console.print(f"[dim]群 {chat_id} 暂无分析记录[/dim]")
         return
     data = r.json()
-    print(f"\n━━━ {data['name']} ━━━")
-    print(f"\n话题: {data['topic_summary']}")
-    print(f"情绪: {data['sentiment']}")
+    console.print(f"\n[bold cyan]━━━ {data['name']} ━━━[/bold cyan]")
+    console.print(f"\n[bold yellow]话题[/bold yellow]: {colorize(data['topic_summary'])}")
+    console.print(f"[bold yellow]情绪[/bold yellow]: {colorize(data['sentiment'])}")
     if data["knowledge_cards"]:
-        print("\n知识卡:")
+        console.print("\n[bold yellow]知识卡[/bold yellow]:")
         for card in data["knowledge_cards"]:
-            print(f"  • {card}")
+            console.print(f"  [dim]•[/dim] {colorize(card)}")
     if data["key_quotes"]:
-        print("\n关键引用:")
+        console.print("\n[bold yellow]关键引用[/bold yellow]:")
         for q in data["key_quotes"]:
-            print(f"  > {q}")
+            console.print(f"  [dim italic]> {colorize(q)}[/dim italic]")
 
 
 def _flush(chat_id):
     r = httpx.post(f"{BASE}/flush/{chat_id}", timeout=60)
     data = r.json()
     if data["status"] == "empty":
-        print(data["message"])
+        console.print(f"[dim]{data['message']}[/dim]")
         return
     for res in data["results"]:
-        print(f"\n话题: {res['topic_summary']}")
-        print(f"情绪: {res['sentiment']}")
+        console.print(f"\n[bold yellow]话题[/bold yellow]: {colorize(res['topic_summary'])}")
+        console.print(f"[bold yellow]情绪[/bold yellow]: {colorize(res['sentiment'])}")
+        if res.get("knowledge_cards"):
+            console.print("[bold yellow]知识卡[/bold yellow]:")
+            for card in res["knowledge_cards"]:
+                console.print(f"  [dim]•[/dim] {colorize(card)}")
+        if res.get("key_quotes"):
+            console.print("[bold yellow]关键引用[/bold yellow]:")
+            for q in res["key_quotes"]:
+                console.print(f"  [dim italic]> {colorize(q)}[/dim italic]")
 
 
 def _config():

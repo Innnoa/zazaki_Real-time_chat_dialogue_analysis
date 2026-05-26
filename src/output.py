@@ -10,23 +10,26 @@ logger = logging.getLogger(__name__)
 LOCAL_TZ = timezone(timedelta(hours=8))
 
 
+from src.colorizer import colorize
+
+
 def format_console(result: AnalysisResult) -> str:
     name = result.chat_name or result.chat_id
     ts = datetime.now(LOCAL_TZ).strftime("%Y-%m-%d %H:%M:%S")
 
     lines = []
     lines.append(f"━━━ {name} | {result.chat_type} | {ts} ━━━")
-    lines.append(f"话题摘要: {result.topic_summary}")
+    lines.append(f"话题摘要: {colorize(result.topic_summary)}")
     if result.sentiment:
-        lines.append(f"情绪: {result.sentiment}")
+        lines.append(f"情绪: {colorize(result.sentiment)}")
     if result.knowledge_cards:
         lines.append("知识卡:")
         for card in result.knowledge_cards:
-            lines.append(f"  • {card}")
+            lines.append(f"  • {colorize(card)}")
     if result.key_quotes:
         lines.append("关键引用:")
         for quote in result.key_quotes:
-            lines.append(f"  > {quote}")
+            lines.append(f"  > {colorize(quote)}")
     lines.append("─" * 80)
     return "\n".join(lines)
 
