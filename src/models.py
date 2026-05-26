@@ -76,6 +76,14 @@ class ControlConfig:
 
 
 @dataclass
+class TGConfig:
+    enabled: bool = False
+    api_id: int = 0
+    api_hash: str = ""
+    phone: str = ""
+
+
+@dataclass
 class AppConfig:
     ws: WSConfig = field(default_factory=WSConfig)
     buffer: BufferConfig = field(default_factory=BufferConfig)
@@ -83,3 +91,4 @@ class AppConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     output: OutputConfig = field(default_factory=OutputConfig)
     control: ControlConfig = field(default_factory=ControlConfig)
+    tg: TGConfig = field(default_factory=TGConfig)

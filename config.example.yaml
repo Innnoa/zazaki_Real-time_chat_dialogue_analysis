@@ -23,3 +23,10 @@ output:
 
 control:
   port: 8899
+
+# Telegram 接入（可选，去 https://my.telegram.org 申请 api_id/api_hash）
+tg:
+  enabled: false
+  api_id: 123456
+  api_hash: "your_hash"
+  phone: "+86你的手机号"

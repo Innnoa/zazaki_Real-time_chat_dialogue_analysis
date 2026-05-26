@@ -39,3 +39,6 @@ class NameResolver:
         if chat_type == "private":
             return "私聊"
         return self._cache.get(chat_id, chat_id)
+
+    def set_name(self, chat_id: str, name: str):
+        self._cache[chat_id] = name

@@ -10,6 +10,7 @@ from src.ws_listener import connect_ws
 from src.name_resolver import NameResolver
 from src.control_server import ControlServer
 from src.store import MessageStore
+from src.tg_listener import connect_tg
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,14 @@ async def main():
     preload_task = asyncio.create_task(preload_names(name_resolver, buffer))
     status_task = asyncio.create_task(status_logger(buffer, name_resolver))
 
+    if config.tg.enabled:
+        tg_task = asyncio.create_task(
+            connect_tg(config.tg.api_id, config.tg.api_hash, config.tg.phone, buffer, store, name_resolver)
+        )
+        logger.info(f"Telegram listener enabled")
+    else:
+        tg_task = None
+
     stop_event = asyncio.Event()
 
     def shutdown():
@@ -102,6 +111,8 @@ async def main():
     ws_task.cancel()
     preload_task.cancel()
     status_task.cancel()
+    if tg_task:
+        tg_task.cancel()
     try:
         await ws_task
     except asyncio.CancelledError:

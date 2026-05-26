@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from src.models import AppConfig, WSConfig, BufferConfig, FilterConfig, LLMConfig, OutputConfig, ControlConfig
+from src.models import AppConfig, WSConfig, BufferConfig, FilterConfig, LLMConfig, OutputConfig, ControlConfig, TGConfig
 
 _ENV_VAR_RE = re.compile(r"\$\{(\w+)\}")
 
@@ -36,6 +36,7 @@ def load_config(path: str = "config.yaml") -> AppConfig:
     llm_raw = raw.get("llm", {})
     output_raw = raw.get("output", {})
     control_raw = raw.get("control", {})
+    tg_raw = raw.get("tg", {})
 
     ws = WSConfig(
         url=ws_raw.get("url", "ws://localhost:3001"),
@@ -57,8 +58,14 @@ def load_config(path: str = "config.yaml") -> AppConfig:
     )
     output = OutputConfig(data_dir=output_raw.get("data_dir", "data"))
     control = ControlConfig(port=control_raw.get("port", 8899))
+    tg = TGConfig(
+        enabled=tg_raw.get("enabled", False),
+        api_id=tg_raw.get("api_id", 0),
+        api_hash=tg_raw.get("api_hash", ""),
+        phone=tg_raw.get("phone", ""),
+    )
 
-    return AppConfig(ws=ws, buffer=buffer, filter=filter_cfg, llm=llm, output=output, control=control)
+    return AppConfig(ws=ws, buffer=buffer, filter=filter_cfg, llm=llm, output=output, control=control, tg=tg)
 
 
 def save_config(config: AppConfig, path: str = "config.yaml"):
