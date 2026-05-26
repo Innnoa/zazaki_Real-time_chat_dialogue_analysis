@@ -23,6 +23,28 @@ async def preload_names(name_resolver: NameResolver, buffer: MessageBuffer):
                 await name_resolver.get_group_name(chat_id)
 
 
+async def status_logger(buffer: MessageBuffer, name_resolver: NameResolver):
+    last_status = {}
+    while True:
+        await asyncio.sleep(60)
+        status = buffer.status()
+        total = sum(status.values())
+        diff = total - sum(last_status.values())
+
+        lines = []
+        for chat_id, count in status.items():
+            prev = last_status.get(chat_id, 0)
+            delta = count - prev
+            if delta > 0:
+                name = name_resolver.resolve("group", chat_id)
+                lines.append(f"  [{chat_id}] {name}: +{delta} 条 (共 {count} 条)")
+
+        if lines:
+            logger.info(f"消息采集: 最近 1 分钟新增 {diff} 条 | 总计 {total} 条\n" + "\n".join(lines))
+
+        last_status = dict(status)
+
+
 async def main():
     logging.basicConfig(
         level=logging.INFO,
@@ -53,6 +75,7 @@ async def main():
         connect_ws(config.ws.url, config.ws.access_token, buffer, config.filter.whitelist)
     )
     preload_task = asyncio.create_task(preload_names(name_resolver, buffer))
+    status_task = asyncio.create_task(status_logger(buffer, name_resolver))
 
     stop_event = asyncio.Event()
 
@@ -68,6 +91,7 @@ async def main():
 
     ws_task.cancel()
     preload_task.cancel()
+    status_task.cancel()
     try:
         await ws_task
     except asyncio.CancelledError:
