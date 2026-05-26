@@ -24,6 +24,11 @@ async def preload_names(name_resolver: NameResolver, buffer: MessageBuffer):
 
 
 async def status_logger(buffer: MessageBuffer, name_resolver: NameResolver):
+    import time
+    now = time.time()
+    next_minute = now + (60 - now % 60)
+    await asyncio.sleep(next_minute - now)
+
     last_status = {}
     while True:
         await asyncio.sleep(60)
