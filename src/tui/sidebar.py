@@ -17,8 +17,8 @@ class ChatEntry(ListItem):
 
     def _build_text(self):
         if self.msg_count > 0:
-            return f"{self.chat_name} +{self.msg_count}条"
-        return f"{self.chat_name} 空闲"
+            return f"{self.chat_name}  [bold #58a6ff]{self.msg_count}[/bold #58a6ff]"
+        return f"{self.chat_name}  [#484f58]idle[/#484f58]"
 
     def refresh_display(self):
         if hasattr(self, "_label") and self._label:
