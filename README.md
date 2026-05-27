@@ -23,6 +23,10 @@
 
 ```bash
 pip install -r requirements.txt
+# 或使用项目自带虚拟环境
+source venv/bin/activate
+pip install -r requirements.txt
+
 cp config.example.yaml config.yaml
 # 编辑 config.yaml 填入 API Key，或设置环境变量
 export DEEPSEEK_API_KEY=sk-your-key
@@ -32,9 +36,8 @@ export DEEPSEEK_API_KEY=sk-your-key
 
 ```bash
 python run.py
+# 如未激活 venv，用 ./venv/bin/python run.py
 ```
-
-保持运行即可，服务会持续接收消息并按 120 秒间隔自动分析。
 
 ### CLI 操作
 
