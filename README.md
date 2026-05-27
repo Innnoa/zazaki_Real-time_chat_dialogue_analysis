@@ -21,15 +21,25 @@
 
 ## 快速开始
 
+### 一键安装
+
 ```bash
-pip install -r requirements.txt
-# 或使用项目自带虚拟环境
+git clone <repo-url>
+cd Real-time_chat_dialogue_analysis
+./install.sh
+# 编辑 config.yaml 填入 API Key
+export DEEPSEEK_API_KEY=sk-your-key
+```
+
+安装脚本会自动创建虚拟环境、安装依赖、生成配置文件，并将 `qq-analyzer` 安装到 `~/.local/bin/` 使其全局可用。
+
+### 手动安装
+
+```bash
+python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-
 cp config.example.yaml config.yaml
-# 编辑 config.yaml 填入 API Key，或设置环境变量
-export DEEPSEEK_API_KEY=sk-your-key
 ```
 
 ### 启动后台服务
@@ -41,15 +51,15 @@ python run.py
 
 ### CLI 操作
 
-另开终端，用 `bin/qq-analyzer` 操作正在运行的服务：
+另开终端操作正在运行的服务：
 
 ```bash
-bin/qq-analyzer status          # 查看各群消息缓存
-bin/qq-analyzer flush 8         # 立即分析群号 8
-bin/qq-analyzer flush 3         # 或按编号：分析列表第 3 个
-bin/qq-analyzer show 8          # 查看最新分析结果
-bin/qq-analyzer list            # 列出所有群
-bin/qq-analyzer config          # 查看当前配置
+qq-analyzer status              # 查看各群消息缓存
+qq-analyzer flush 8             # 立即分析群号 8
+qq-analyzer flush 3             # 或按编号：分析列表第 3 个
+qq-analyzer show 8              # 查看最新分析结果
+qq-analyzer list                # 列出所有群
+qq-analyzer config              # 查看当前配置
 ```
 
 ## 完整 CLI 命令
