@@ -94,7 +94,7 @@ llm:
   base_url: "https://api.deepseek.com"
   api_key: "${DEEPSEEK_API_KEY}" # 支持 ${ENV_VAR} 引用
   model: "deepseek-chat"
-  max_tokens: 2048
+  max_tokens: 4096
   temperature: 0.3
 
 output:

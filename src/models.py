@@ -59,7 +59,7 @@ class LLMConfig:
     base_url: str = "https://api.deepseek.com"
     api_key: str = ""
     model: str = "deepseek-chat"
-    max_tokens: int = 2048
+    max_tokens: int = 4096
     temperature: float = 0.3
 
 
