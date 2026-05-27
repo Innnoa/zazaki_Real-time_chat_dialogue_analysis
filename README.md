@@ -26,25 +26,40 @@ pip install -r requirements.txt
 cp config.example.yaml config.yaml
 # 编辑 config.yaml 填入 API Key，或设置环境变量
 export DEEPSEEK_API_KEY=sk-your-key
+```
+
+### 启动后台服务
+
+```bash
 python run.py
 ```
 
-## CLI 命令
+保持运行即可，服务会持续接收消息并按 120 秒间隔自动分析。
+
+### CLI 操作
+
+另开终端，用 `bin/qq-analyzer` 操作正在运行的服务：
+
+```bash
+bin/qq-analyzer status          # 查看各群消息缓存
+bin/qq-analyzer flush 8         # 立即分析群号 8
+bin/qq-analyzer flush 3         # 或按编号：分析列表第 3 个
+bin/qq-analyzer show 8          # 查看最新分析结果
+bin/qq-analyzer list            # 列出所有群
+bin/qq-analyzer config          # 查看当前配置
+```
+
+## 完整 CLI 命令
 
 | 命令 | 说明 |
 |------|------|
 | `status` | 查看服务状态与各群消息缓存 |
-| `list` | 列出所有群的最新分析记录 |
-| `show <群号\|编号>` | 查看某群的完整分析 |
 | `flush <群号\|编号>` | 立即触发 AI 分析某群 |
+| `show <群号\|编号>` | 查看某群的完整分析（知识/情报/槽点/梗） |
+| `list` | 列出所有群的最新分析记录 |
 | `learn <群号\|编号>` | 技术学习分析（面向技术群） |
 | `learn-show <群号>` | 查看学习分析结果 |
 | `config` | 查看当前配置 |
-
-```bash
-python -m src.cli status
-python -m src.cli flush 3
-```
 
 ## 配置说明 (`config.yaml`)
 
