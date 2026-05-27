@@ -16,7 +16,10 @@ def test_format_console():
         chat_name="测试群",
         topic_summary="讨论天气",
         sentiment="积极",
-        knowledge_cards=["今天天气好"],
+        knowledge=["今天天气好"],
+        intel=[],
+        hot_takes=[],
+        memes=[],
         key_quotes=["今天天气真好 —Alice"],
     )
     output = format_console(result)
@@ -33,7 +36,10 @@ def test_write_files():
         chat_name="测试群",
         topic_summary="讨论项目进度",
         sentiment="中性",
-        knowledge_cards=["待办: 明天提交 PR"],
+        knowledge=["待办: 明天提交 PR"],
+        intel=[],
+        hot_takes=[],
+        memes=[],
         key_quotes=["我明天提交 —Bob"],
     )
     messages = [
@@ -71,7 +77,10 @@ def test_output_directory_auto_created(tmp_path):
         chat_name="私聊",
         topic_summary="test",
         sentiment="",
-        knowledge_cards=[],
+        knowledge=[],
+        intel=[],
+        hot_takes=[],
+        memes=[],
         key_quotes=[],
     )
     writer.write(result, [])

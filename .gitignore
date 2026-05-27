@@ -6,3 +6,16 @@ config.yaml
 venv/
 .pytest_cache/
 src/qq_chat_analyzer.egg-info/
+
+# AI tooling artifacts
+**/CURRENT_TASK.md
+**/DECISIONS.md
+**/AI_GUIDE.md
+.agents/
+.agent/
+.serena/
+.codex/
+.opencode/
+.claude/
+.cursor/
+docs/superpowers/

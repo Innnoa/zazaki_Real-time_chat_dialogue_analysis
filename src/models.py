@@ -19,7 +19,10 @@ class AnalysisResult:
     chat_name: str
     topic_summary: str
     sentiment: str
-    knowledge_cards: list[str] = field(default_factory=list)
+    knowledge: list[str] = field(default_factory=list)
+    intel: list[str] = field(default_factory=list)
+    hot_takes: list[str] = field(default_factory=list)
+    memes: list[str] = field(default_factory=list)
     key_quotes: list[str] = field(default_factory=list)
     raw_output: str = ""
 

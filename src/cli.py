@@ -50,10 +50,11 @@ def _show(chat_id):
     console.print(f"\n[bold #cba6f7]━━━ {data['name']} ━━━[/bold #cba6f7]")
     console.print(f"\n[bold #f9e2af]话题[/bold #f9e2af]: {colorize(data['topic_summary'])}")
     console.print(f"[bold #f9e2af]情绪[/bold #f9e2af]: {colorize(data['sentiment'])}")
-    if data["knowledge_cards"]:
-        console.print("\n[bold #f9e2af]知识卡[/bold #f9e2af]:")
-        for i, card in enumerate(data["knowledge_cards"], 1):
-            console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(card)}")
+    for label, key in [("知识", "knowledge"), ("情报", "intel"), ("槽点", "hot_takes"), ("梗", "memes")]:
+        if data.get(key):
+            console.print(f"\n[bold #f9e2af]{label}[/bold #f9e2af]:")
+            for i, card in enumerate(data[key], 1):
+                console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(card)}")
     if data["key_quotes"]:
         console.print("\n[bold #f9e2af]关键引用[/bold #f9e2af]:")
         for i, q in enumerate(data["key_quotes"], 1):
@@ -69,10 +70,13 @@ def _flush(chat_id):
     for res in data["results"]:
         console.print(f"\n[bold #f9e2af]话题[/bold #f9e2af]: {colorize(res['topic_summary'])}")
         console.print(f"[bold #f9e2af]情绪[/bold #f9e2af]: {colorize(res['sentiment'])}")
-        if res.get("knowledge_cards"):
-            console.print("[bold #f9e2af]知识卡[/bold #f9e2af]:")
-            for i, card in enumerate(res["knowledge_cards"], 1):
-                console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(card)}")
+        if "解析失败" in res.get("topic_summary", "") and res.get("raw_output"):
+            console.print(f"\n[bold #f38ba8]原始返回[/bold #f38ba8]:\n[#45475a]{res['raw_output']}[/#45475a]")
+        for label, key in [("知识", "knowledge"), ("情报", "intel"), ("槽点", "hot_takes"), ("梗", "memes")]:
+            if res.get(key):
+                console.print(f"[bold #f9e2af]{label}[/bold #f9e2af]:")
+                for i, card in enumerate(res[key], 1):
+                    console.print(f"  [#6c7086]{i}.[/#6c7086] {colorize(card)}")
         if res.get("key_quotes"):
             console.print("[bold #f9e2af]关键引用[/bold #f9e2af]:")
             for i, q in enumerate(res["key_quotes"], 1):

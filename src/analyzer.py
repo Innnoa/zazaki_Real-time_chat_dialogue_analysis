@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from datetime import datetime, timezone, timedelta
 
 from openai import AsyncOpenAI
@@ -16,12 +17,22 @@ SYSTEM_PROMPT = """你是一个专业的对话分析助手。分析以下 QQ 聊
 {
   "topic_summary": "1-2句话的当前话题摘要",
   "sentiment": "各参与者的情绪描述，注明情绪变化",
-  "knowledge_cards": ["提取的知识点，包括：事实、观点、链接、决策、待办事项"],
+  "knowledge": ["事实性知识：游戏机制、物品来源、公式规则、操作方法等不随时间和观点变化的内容"],
+  "intel": ["时效性情报：活动日期、价格档位、绝版/下架提醒、联动预告等有时效性的信息"],
+  "hot_takes": ["观点槽点：对某事的强烈态度、不满、争议、吐槽、评价等主观情绪性表达"],
+  "memes": ["圈内梗：黑话、谐音梗、自嘲、社区文化符号等难以字面理解的表达"],
   "key_quotes": ["值得保留的原话摘录，标注发言人"]
 }
 
+分类原则：
+- 一条信息只归入最匹配的一个类别，不重复出现在多个数组中。
+- knowledge 和 intel 的区别：knowledge 是"怎么用/是什么"，intel 是"什么时候/多少钱"。
+- hot_takes 必须有明确的态度或情绪倾向，纯事实不算。
+- memes 是圈外人看不懂、需要额外解释才理解的内容。
+- 如果某条内容不符合以上任何类别，则不要强行归类，直接忽略。
+
 所有提及群友名称时必须使用 @昵称 格式（例如：@张三 认为...）。
-每条知识卡要具体、有信息量。关键引用要保留原始表达和发言人。"""
+每条条目要具体、有信息量。关键引用要保留原始表达和发言人。"""
 
 LEARN_PROMPT = """你是一个技术学习助手。分析以下 QQ 技术群聊记录，提炼其中有价值的技术知识点。
 
@@ -37,6 +48,21 @@ LEARN_PROMPT = """你是一个技术学习助手。分析以下 QQ 技术群聊�
 
 所有提及群友名称时必须使用 @昵称 格式。
 输出要面向学习：概念要准确，代码要完整可用，工具要注明用途。"""
+
+_CODE_FENCE_RE = re.compile(r"```(?:json)?\s*\n?(.*?)\n?```", re.DOTALL)
+
+MAX_BATCH_SIZE = 100
+
+
+def _extract_json(raw: str) -> str | None:
+    m = _CODE_FENCE_RE.search(raw)
+    if m:
+        return m.group(1).strip()
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start >= 0 and end > start:
+        return raw[start:end + 1]
+    return None
 
 
 def _format_time(ts: int) -> str:
@@ -91,19 +117,30 @@ class Analyzer:
             return None
 
         self._consecutive_failures = 0
-        raw = response.choices[0].message.content
+        raw = response.choices[0].message.content or ""
 
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            logger.warning(f"LLM returned non-JSON: {raw[:200]}")
+        data = None
+        for candidate in (raw, _extract_json(raw)):
+            if not candidate:
+                continue
+            try:
+                data = json.loads(candidate)
+                break
+            except json.JSONDecodeError:
+                continue
+
+        if data is None:
+            logger.warning(f"LLM returned non-JSON: {raw[:500] or '(empty)'}")
             return AnalysisResult(
                 chat_type=base.chat_type,
                 chat_id=base.chat_id,
                 chat_name=chat_name,
-                topic_summary="(解析失败)",
+                topic_summary="(解析失败: 无法提取 JSON)",
                 sentiment="",
-                knowledge_cards=[],
+                knowledge=[],
+                intel=[],
+                hot_takes=[],
+                memes=[],
                 key_quotes=[],
                 raw_output=raw,
             )
@@ -114,7 +151,10 @@ class Analyzer:
             chat_name=chat_name,
             topic_summary=data.get("topic_summary", ""),
             sentiment=data.get("sentiment", ""),
-            knowledge_cards=data.get("knowledge_cards", []),
+            knowledge=data.get("knowledge", []),
+            intel=data.get("intel", []),
+            hot_takes=data.get("hot_takes", []),
+            memes=data.get("memes", []),
             key_quotes=data.get("key_quotes", []),
             raw_output=raw,
         )

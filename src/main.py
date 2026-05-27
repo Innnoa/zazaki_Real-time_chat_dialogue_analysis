@@ -54,6 +54,18 @@ async def status_logger(buffer: MessageBuffer, name_resolver: NameResolver):
         last_status = dict(status)
 
 
+async def restore_pending(store: MessageStore, buffer: MessageBuffer):
+    pending_chats = store.get_pending_chats()
+    restored = 0
+    for chat_type, chat_id in pending_chats:
+        messages = store.get_pending(chat_type, chat_id)
+        for msg in messages:
+            buffer.add(msg)
+            restored += 1
+    if restored > 0:
+        logger.info(f"从存储恢复了 {restored} 条待分析消息 ({len(pending_chats)} 个群)")
+
+
 async def main():
     logging.basicConfig(
         level=logging.INFO,
@@ -72,6 +84,7 @@ async def main():
     output_writer = OutputWriter(data_dir=config.output.data_dir)
     name_resolver = NameResolver(config.ws.http_url, config.ws.http_token)
     store = MessageStore()
+    await restore_pending(store, buffer)
     control = ControlServer(
         config=config,
         buffer=buffer,

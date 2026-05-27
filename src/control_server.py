@@ -7,7 +7,7 @@ from aiohttp import web
 from src.models import AppConfig, AnalysisResult
 from src.models import LearnResult
 from src.buffer import MessageBuffer
-from src.analyzer import Analyzer
+from src.analyzer import Analyzer, MAX_BATCH_SIZE
 from src.output import OutputWriter
 from src.name_resolver import NameResolver
 from src.store import MessageStore
@@ -100,7 +100,10 @@ class ControlServer:
             "name": name,
             "topic_summary": result.topic_summary,
             "sentiment": result.sentiment,
-            "knowledge_cards": result.knowledge_cards,
+            "knowledge": result.knowledge,
+            "intel": result.intel,
+            "hot_takes": result.hot_takes,
+            "memes": result.memes,
             "key_quotes": result.key_quotes,
         })
 
@@ -112,22 +115,38 @@ class ControlServer:
 
         results = []
         for (_ct, _cid), messages in batches.items():
+            if len(messages) > MAX_BATCH_SIZE:
+                overflow = messages[MAX_BATCH_SIZE:]
+                messages = messages[:MAX_BATCH_SIZE]
+                self._buffer.put_back("group", chat_id, overflow)
+                logger.info(f"批次过大，拆分: {MAX_BATCH_SIZE}/{len(messages)+len(overflow)}，余 {len(overflow)} 条放回")
             name = self._name_resolver.resolve("group", chat_id)
             context = self._store.get_context("group", chat_id, 50) if self._store else None
             result = await self._analyzer.analyze(messages, chat_name=name, context=context)
-            if result:
-                self.store_result(chat_id, result, time.time())
-                raw = [
-                    {"nickname": m.nickname, "text": m.text, "time": m.time}
-                    for m in messages
-                ]
-                self._output.write(result, raw)
-                results.append({
-                    "topic_summary": result.topic_summary,
-                    "sentiment": result.sentiment,
-                    "knowledge_cards": result.knowledge_cards,
-                    "key_quotes": result.key_quotes,
-                })
+            if not result:
+                self._buffer.put_back("group", chat_id, messages)
+                return web.json_response({"status": "error", "message": "LLM API 调用失败，消息已放回待处理队列"})
+            if result.topic_summary.startswith("(解析失败"):
+                self._buffer.put_back("group", chat_id, messages)
+            else:
+                if self._store:
+                    self._store.mark_flushed("group", chat_id)
+            self.store_result(chat_id, result, time.time())
+            raw = [
+                {"nickname": m.nickname, "text": m.text, "time": m.time}
+                for m in messages
+            ]
+            self._output.write(result, raw)
+            results.append({
+                "topic_summary": result.topic_summary,
+                "sentiment": result.sentiment,
+                "knowledge": result.knowledge,
+                "intel": result.intel,
+                "hot_takes": result.hot_takes,
+                "memes": result.memes,
+                "key_quotes": result.key_quotes,
+                "raw_output": result.raw_output,
+            })
 
         return web.json_response({"status": "ok", "results": results})
 

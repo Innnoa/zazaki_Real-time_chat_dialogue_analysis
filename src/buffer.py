@@ -26,6 +26,10 @@ class MessageBuffer:
         msgs = self._buffers.pop(key)
         return {key: msgs}
 
+    def put_back(self, chat_type: str, chat_id: str, messages: list[Message]):
+        key = (chat_type, chat_id)
+        self._buffers[key] = messages + self._buffers.get(key, [])
+
     async def flush(self) -> dict[tuple[str, str], list[Message]]:
         if not self._buffers:
             return {}

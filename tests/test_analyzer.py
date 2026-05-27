@@ -44,7 +44,10 @@ async def test_analyze_success():
         {
             "topic_summary": "Alice 和 Bob 在讨论天气",
             "sentiment": "两人情绪积极愉快",
-            "knowledge_cards": ["今天天气好"],
+            "knowledge": ["今天天气好"],
+            "intel": [],
+            "hot_takes": [],
+            "memes": [],
             "key_quotes": ["今天天气真好 —Alice"],
         }
     )
@@ -66,5 +69,5 @@ async def test_analyze_success():
         assert result.chat_name == "测试群"
         assert "天气" in result.topic_summary
         assert result.sentiment
-        assert len(result.knowledge_cards) > 0
+        assert len(result.knowledge) > 0
         assert len(result.key_quotes) > 0

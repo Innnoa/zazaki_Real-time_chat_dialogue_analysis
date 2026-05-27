@@ -22,9 +22,21 @@ def format_console(result: AnalysisResult) -> str:
     lines.append(f"话题摘要: {colorize(result.topic_summary)}")
     if result.sentiment:
         lines.append(f"情绪: {colorize(result.sentiment)}")
-    if result.knowledge_cards:
-        lines.append("知识卡:")
-        for i, card in enumerate(result.knowledge_cards, 1):
+    if result.knowledge:
+        lines.append("知识:")
+        for i, card in enumerate(result.knowledge, 1):
+            lines.append(f"  {i}. {colorize(card)}")
+    if result.intel:
+        lines.append("情报:")
+        for i, card in enumerate(result.intel, 1):
+            lines.append(f"  {i}. {colorize(card)}")
+    if result.hot_takes:
+        lines.append("槽点:")
+        for i, card in enumerate(result.hot_takes, 1):
+            lines.append(f"  {i}. {colorize(card)}")
+    if result.memes:
+        lines.append("梗:")
+        for i, card in enumerate(result.memes, 1):
             lines.append(f"  {i}. {colorize(card)}")
     if result.key_quotes:
         lines.append("关键引用:")
@@ -53,9 +65,24 @@ class OutputWriter:
             f.write(f"**话题摘要:** {result.topic_summary}\n\n")
             if result.sentiment:
                 f.write(f"**情绪:** {result.sentiment}\n\n")
-            if result.knowledge_cards:
-                f.write("**知识卡:**\n")
-                for card in result.knowledge_cards:
+            if result.knowledge:
+                f.write("**知识:**\n")
+                for card in result.knowledge:
+                    f.write(f"- {card}\n")
+                f.write("\n")
+            if result.intel:
+                f.write("**情报:**\n")
+                for card in result.intel:
+                    f.write(f"- {card}\n")
+                f.write("\n")
+            if result.hot_takes:
+                f.write("**槽点:**\n")
+                for card in result.hot_takes:
+                    f.write(f"- {card}\n")
+                f.write("\n")
+            if result.memes:
+                f.write("**梗:**\n")
+                for card in result.memes:
                     f.write(f"- {card}\n")
                 f.write("\n")
             if result.key_quotes:
@@ -63,6 +90,9 @@ class OutputWriter:
                 for quote in result.key_quotes:
                     f.write(f"> {quote}\n")
                 f.write("\n")
+            if result.raw_output and result.topic_summary.startswith("(解析失败"):
+                f.write("**原始返回:**\n")
+                f.write(f"```\n{result.raw_output}\n```\n\n")
             f.write("---\n")
 
         with open(jsonl_path, "a") as f:
