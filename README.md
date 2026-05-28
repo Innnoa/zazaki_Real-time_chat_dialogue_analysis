@@ -1,15 +1,15 @@
 # QQ 实时对话 AI 分析系统
 
-通过 NapCatQQ WebSocket 实时接收 QQ 群聊/私聊消息，用大模型对聊天内容做结构化分析，产出四维度的信息卡片。
+通过 NapCatQQ WebSocket 实时接收 QQ 群聊/私聊消息，用大模型对聊天内容做结构化分析，产出四维度的信息卡片。支持 CLI 实时交互查询，可选 Telegram 接入。
 
 ## 分析维度
 
 | 维度 | 说明 |
 |------|------|
-| 知识 | 事实性内容：游戏机制、物品来源、公式规则、操作方法 |
-| 情报 | 时效性信息：活动日期、价格档位、绝版提醒、联动预告 |
-| 槽点 | 观点与情绪：不满、争议、吐槽、强烈态度 |
-| 梗 | 圈内黑话：谐音梗、自嘲、社区文化符号 |
+| 知识 | 事实性内容——游戏机制、物品来源、公式规则、操作方法 |
+| 情报 | 时效性信息——活动日期、价格档位、绝版提醒、联动预告 |
+| 槽点 | 观点与情绪——不满、争议、吐槽、强烈态度 |
+| 梗 | 圈内黑话——谐音梗、自嘲、社区文化符号 |
 
 每条消息归入最匹配的类别，不重复、不强行归类。
 
@@ -17,7 +17,7 @@
 
 - Python 3.11+
 - [NapCatQQ](https://github.com/NapNeko/NapCatQQ) 已安装并启用正向 WebSocket
-- DeepSeek API Key（或其他 OpenAI 兼容 API）
+- DeepSeek API Key 或其他 OpenAI 兼容 API
 
 ## 快速开始
 
@@ -49,14 +49,12 @@ python run.py
 # 如未激活 venv，用 ./venv/bin/python run.py
 ```
 
-### CLI 操作
-
-另开终端操作正在运行的服务：
+### CLI 操作（另开终端）
 
 ```bash
 qq-analyzer status              # 查看各群消息缓存
 qq-analyzer flush 8             # 立即分析群号 8
-qq-analyzer flush 3             # 或按编号：分析列表第 3 个
+qq-analyzer flush 3             # 按列表编号触发分析
 qq-analyzer show 8              # 查看最新分析结果
 qq-analyzer list                # 列出所有群
 qq-analyzer config              # 查看当前配置
@@ -66,49 +64,52 @@ qq-analyzer config              # 查看当前配置
 
 | 命令 | 说明 |
 |------|------|
-| `status` | 查看服务状态与各群消息缓存 |
-| `flush <群号\|编号>` | 立即触发 AI 分析某群 |
-| `show <群号\|编号>` | 查看某群的完整分析（知识/情报/槽点/梗） |
+| `status` | 查看服务状态与各群消息缓存数 |
+| `flush <群号\|编号>` | 立即触发 AI 分析指定群 |
+| `show <群号\|编号>` | 查看某群的完整四维度分析 |
 | `list` | 列出所有群的最新分析记录 |
 | `learn <群号\|编号>` | 技术学习分析（面向技术群） |
 | `learn-show <群号>` | 查看学习分析结果 |
-| `config` | 查看当前配置 |
+| `config` | 查看当前运行配置 |
 
-## 配置说明 (`config.yaml`)
+## 配置说明
 
 ```yaml
+# config.yaml
+
 ws:
-  url: "ws://localhost:3001"     # NapCatQQ WebSocket 地址
-  access_token: ""               # 可选，access_token
+  url: "ws://localhost:3001"      # NapCatQQ WebSocket 地址
+  access_token: ""                # 可选，ws 认证令牌
   http_url: "http://localhost:3000"
   http_token: ""
 
 buffer:
-  flush_interval: 120            # 自动分析间隔（秒）
+  flush_interval: 120             # 自动分析间隔（秒）
 
 filter:
-  whitelist: []                  # 监控群号白名单，空表示全部
+  whitelist: []                   # 监控群号白名单，空 = 全部
 
 llm:
   provider: "openai_compatible"
   base_url: "https://api.deepseek.com"
-  api_key: "${DEEPSEEK_API_KEY}" # 支持 ${ENV_VAR} 引用
+  api_key: "${DEEPSEEK_API_KEY}"  # 支持 ${ENV_VAR} 环境变量引用
   model: "deepseek-chat"
   max_tokens: 4096
   temperature: 0.3
 
 output:
-  data_dir: "data"               # 分析结果输出目录
+  data_dir: "data"                # 分析结果输出目录
 
 control:
-  port: 8899                     # CLI 连接端口
+  port: 8899                      # CLI 控制服务器端口
+
+# Telegram 接入（可选，去 https://my.telegram.org 申请 api_id/api_hash）
+tg:
+  enabled: false
+  api_id: 123456
+  api_hash: "your_hash"
+  phone: "+86你的手机号"
 ```
-
-## 输出
-
-- **终端**：Rich 格式的分析结果，按四维度展示
-- **Markdown**：`data/YYYY-MM-DD/{chat_id}.md`，每次分析追加写入
-- **JSONL**：`data/YYYY-MM-DD/{chat_id}_raw.jsonl`，原始消息备份
 
 ## 架构
 
@@ -118,7 +119,82 @@ QQ 群消息 → NapCatQQ WS → buffer（缓冲）→ analyzer（调 LLM）→ 
                           control_server ←── CLI ──────┘
 ```
 
-- **消息持久化**：消息同时写入 SQLite (`data/messages.db`)，重启后自动恢复未分析的消息到缓冲队列
-- **单批上限**：每次分析最多取 100 条消息，超出部分留在队列下次处理
-- **JSON 容错**：LLM 返回非标准 JSON（如被 markdown 代码块包裹）时自动提取
-- **解析失败保护**：解析失败时消息自动放回队列重试，同时原始返回内容留存可查
+### 核心模块
+
+| 模块 | 文件 | 职责 |
+|------|------|------|
+| 入口 | `run.py` → `src/main.py` | 组装组件、启动控制服务器、WebSocket 监听、优雅关闭 |
+| WS 监听 | `src/ws_listener.py` | 连接 NapCatQQ 正向 WS，解析 OneBot 格式消息，白名单过滤、指数退避重连 |
+| 消息缓冲 | `src/buffer.py` | 内存中按 `(chat_type, chat_id)` 分组，支持全量/单群 flush、失败回放 |
+| 分析器 | `src/analyzer.py` | AsyncOpenAI 调用 LLM，JSON 容错提取、单批最多 100 条 |
+| 输出 | `src/output.py` | Rich 终端输出 + Markdown 落盘 + JSONL 原始备份 |
+| SQLite 存储 | `src/store.py` | 消息持久化、已分析/未分析状态跟踪、重启队列恢复 |
+| 控制服务器 | `src/control_server.py` | aiohttp HTTP 服务（端口 8899），暴露状态查询、手动分析等接口 |
+| CLI 客户端 | `src/cli.py` | 通过 HTTP 调用控制服务器的 Rich 命令行工具 |
+| 名称解析 | `src/name_resolver.py` | 通过 NapCat HTTP API 获取群名，带缓存 |
+| 颜色方案 | `src/colorizer.py` | 基于 MD5 的 @昵称 确定性颜色 |
+| Telegram | `src/tg_listener.py` | 可选 Telethon 客户端接入 Telegram 消息 |
+
+### 设计要点
+
+- **消息持久化**：消息同时写入 SQLite (`data/messages.db`)，重启后自动恢复未分析的消息
+- **单批上限**：每次分析最多 100 条消息，超出部分留在队列下次处理
+- **JSON 容错**：LLM 返回非标准 JSON（markdown 代码块包裹等）时自动提取
+- **解析失败保护**：解析失败时消息放回队列重试，原始返回内容留存可查
+
+## 项目结构
+
+```
+├── bin/qq-analyzer          # CLI 全局命令包装脚本
+├── src/
+│   ├── main.py              # 应用入口，组件组装与生命周期管理
+│   ├── config.py            # YAML 配置加载，${ENV_VAR} 扩展
+│   ├── models.py            # dataclass: Message, AnalysisResult, AppConfig 等
+│   ├── ws_listener.py       # NapCatQQ WebSocket 消息监听
+│   ├── tg_listener.py       # Telegram 消息监听（可选）
+│   ├── buffer.py            # 内存消息缓冲队列
+│   ├── analyzer.py          # LLM 分析引擎
+│   ├── output.py            # 结果输出（终端/Markdown/JSONL）
+│   ├── store.py             # SQLite 消息持久化
+│   ├── control_server.py    # CLI 控制 HTTP 服务
+│   ├── cli.py               # CLI 客户端
+│   ├── name_resolver.py     # 群名解析
+│   └── colorizer.py         # @昵称 颜色方案
+├── tests/
+│   ├── test_analyzer.py     # 分析器单元测试
+│   ├── test_buffer.py       # 缓冲队列测试
+│   ├── test_config.py       # 配置加载测试
+│   └── test_output.py       # 输出格式测试
+├── run.py                   # 启动脚本
+├── install.sh               # 一键安装脚本
+├── config.example.yaml      # 配置模板
+├── requirements.txt         # Python 依赖
+└── README.md
+```
+
+## 输出
+
+- **终端**：Rich 格式的彩色分析结果，四维度分区展示
+- **Markdown**：`data/YYYY-MM-DD/{chat_id}.md`，每次分析追加写入
+- **JSONL**：`data/YYYY-MM-DD/{chat_id}_raw.jsonl`，原始消息完整备份
+
+## 测试
+
+```bash
+source venv/bin/activate
+pytest tests/ -v
+```
+
+当前覆盖 `analyzer`、`buffer`、`config`、`output` 核心模块的单元测试。
+
+## 依赖
+
+| 包 | 用途 |
+|------|------|
+| `websockets` | NapCatQQ WebSocket 客户端 |
+| `httpx` | CLI HTTP 客户端、名称解析 HTTP 请求 |
+| `openai` | LLM API 调用（AsyncOpenAI） |
+| `rich` | 终端富文本渲染 |
+| `PyYAML` | YAML 配置解析 |
+| `aiohttp` | 控制服务器 HTTP |
+| `telethon` | 可选 Telegram 消息监听 |
