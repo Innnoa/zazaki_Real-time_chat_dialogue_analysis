@@ -99,4 +99,4 @@ class OutputWriter:
             for m in messages:
                 f.write(json.dumps(m, ensure_ascii=False) + "\n")
 
-        logger.info(f"Wrote analysis to {md_path}")
+        logger.info(f"分析结果已写入 {md_path}")

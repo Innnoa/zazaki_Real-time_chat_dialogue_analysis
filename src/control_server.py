@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -6,6 +7,7 @@ from aiohttp import web
 
 from src.models import AppConfig, AnalysisResult
 from src.models import LearnResult
+from src.models import SummaryContext
 from src.buffer import MessageBuffer
 from src.analyzer import Analyzer, MAX_BATCH_SIZE
 from src.output import OutputWriter
@@ -55,6 +57,7 @@ class ControlServer:
         self._app.router.add_get("/status", self._handle_status)
         self._app.router.add_get("/list", self._handle_list)
         self._app.router.add_get("/show/{chat_id}", self._handle_show)
+        self._app.router.add_post("/flush_all", self._handle_flush_all)
         self._app.router.add_post("/flush/{chat_id}", self._handle_flush)
         self._app.router.add_get("/config", self._handle_config)
         self._app.router.add_post("/learn/{chat_id}", self._handle_learn_flush)
@@ -109,46 +112,7 @@ class ControlServer:
 
     async def _handle_flush(self, request):
         chat_id = request.match_info["chat_id"]
-        batches = await self._buffer.flush_one("group", chat_id)
-        if not batches:
-            return web.json_response({"status": "empty", "message": f"no pending messages for {chat_id}"})
-
-        results = []
-        for (_ct, _cid), messages in batches.items():
-            if len(messages) > MAX_BATCH_SIZE:
-                overflow = messages[MAX_BATCH_SIZE:]
-                messages = messages[:MAX_BATCH_SIZE]
-                self._buffer.put_back("group", chat_id, overflow)
-                logger.info(f"批次过大，拆分: {MAX_BATCH_SIZE}/{len(messages)+len(overflow)}，余 {len(overflow)} 条放回")
-            name = self._name_resolver.resolve("group", chat_id)
-            context = self._store.get_context("group", chat_id, 50) if self._store else None
-            result = await self._analyzer.analyze(messages, chat_name=name, context=context)
-            if not result:
-                self._buffer.put_back("group", chat_id, messages)
-                return web.json_response({"status": "error", "message": "LLM API 调用失败，消息已放回待处理队列"})
-            if result.topic_summary.startswith("(解析失败"):
-                self._buffer.put_back("group", chat_id, messages)
-            else:
-                if self._store:
-                    self._store.mark_flushed("group", chat_id)
-            self.store_result(chat_id, result, time.time())
-            raw = [
-                {"nickname": m.nickname, "text": m.text, "time": m.time}
-                for m in messages
-            ]
-            self._output.write(result, raw)
-            results.append({
-                "topic_summary": result.topic_summary,
-                "sentiment": result.sentiment,
-                "knowledge": result.knowledge,
-                "intel": result.intel,
-                "hot_takes": result.hot_takes,
-                "memes": result.memes,
-                "key_quotes": result.key_quotes,
-                "raw_output": result.raw_output,
-            })
-
-        return web.json_response({"status": "ok", "results": results})
+        return web.json_response(await self._do_flush(chat_id))
 
     async def _handle_learn_flush(self, request):
         chat_id = request.match_info["chat_id"]
@@ -196,6 +160,137 @@ class ControlServer:
             "references": result.references,
         })
 
+    async def _do_flush(self, chat_id: str):
+        if not self._store:
+            return {"status": "empty", "message": "store not available"}
+
+        try:
+            all_messages = self._store.get_pending("group", chat_id, limit=5000)
+        except Exception as e:
+            logger.exception(f"分析 [{chat_id}]: 数据库查询待分析消息失败")
+            return {"status": "error", "message": f"数据库查询失败: {e}"}
+
+        if not all_messages:
+            return {"status": "empty", "message": f"no pending messages for {chat_id}"}
+
+        await self._buffer.flush_one("group", chat_id)
+
+        total = len(all_messages)
+        logger.info(f"分析 [{chat_id}]: {total} 条待分析消息, {max(1, (total + MAX_BATCH_SIZE - 1) // MAX_BATCH_SIZE)} 批次")
+
+        results = []
+        try:
+            summary_ctx = self._store.get_summary_context("group", chat_id)
+        except Exception:
+            logger.exception(f"分析 [{chat_id}]: 获取累计摘要失败")
+            summary_ctx = None
+        name = self._name_resolver.resolve("group", chat_id)
+        offset = 0
+
+        while offset < total:
+            batch = all_messages[offset:offset + MAX_BATCH_SIZE]
+            offset += len(batch)
+            batch_num = (offset + MAX_BATCH_SIZE - 1) // MAX_BATCH_SIZE
+
+            try:
+                context = self._store.get_context("group", chat_id, 100)
+            except Exception:
+                logger.exception(f"分析 [{chat_id}]: 获取上下文失败")
+                context = None
+
+            try:
+                result = await self._analyzer.analyze(batch, chat_name=name, context=context, summary_ctx=summary_ctx)
+            except Exception:
+                logger.exception(f"分析 [{chat_id}] 第 {batch_num} 批: 分析器异常")
+                self._buffer.put_back("group", chat_id, batch + all_messages[offset:])
+                return {"status": "error", "message": "LLM 分析异常，消息已放回待处理队列"}
+
+            if not result:
+                logger.error(f"分析 [{chat_id}] 第 {batch_num} 批失败，放回 {len(batch) + (total - offset)} 条消息")
+                self._buffer.put_back("group", chat_id, batch + all_messages[offset:])
+                return {"status": "error", "message": "LLM API 调用失败，消息已放回待处理队列"}
+
+            if result.topic_summary.startswith("(解析失败"):
+                logger.warning(f"分析 [{chat_id}] 第 {batch_num} 批 LLM 返回非 JSON 数据，跳过")
+                continue
+
+            summary_ctx = SummaryContext(
+                chat_type=result.chat_type,
+                chat_id=result.chat_id,
+                topic_summary=result.topic_summary,
+                sentiment=result.sentiment,
+                knowledge=(summary_ctx.knowledge[-20:] if summary_ctx else []) + result.knowledge,
+                intel=(summary_ctx.intel[-20:] if summary_ctx else []) + result.intel,
+                hot_takes=(summary_ctx.hot_takes[-20:] if summary_ctx else []) + result.hot_takes,
+                memes=(summary_ctx.memes[-20:] if summary_ctx else []) + result.memes,
+                updated_at=time.time(),
+            )
+            try:
+                self._store.save_summary_context(summary_ctx)
+            except Exception:
+                logger.exception(f"分析 [{chat_id}] 第 {batch_num} 批: 保存累计摘要失败")
+
+            self.store_result(chat_id, result, time.time())
+            raw = [
+                {"nickname": m.nickname, "text": m.text, "time": m.time}
+                for m in batch
+            ]
+            try:
+                self._output.write(result, raw)
+            except Exception:
+                logger.exception(f"分析 [{chat_id}] 第 {batch_num} 批: 写入输出文件失败")
+            results.append({
+                "topic_summary": result.topic_summary,
+                "sentiment": result.sentiment,
+                "knowledge": result.knowledge,
+                "intel": result.intel,
+                "hot_takes": result.hot_takes,
+                "memes": result.memes,
+                "key_quotes": result.key_quotes,
+                "raw_output": result.raw_output,
+            })
+
+            if offset < total:
+                await asyncio.sleep(1)
+
+        try:
+            self._store.mark_flushed("group", chat_id)
+        except Exception:
+            logger.exception(f"分析 [{chat_id}]: 标记已分析失败")
+
+        logger.info(f"分析 [{chat_id}]: 完成, {total} 条消息 → {len(results)} 批结果")
+        return {"status": "ok", "total": total, "batches": len(results), "results": results}
+
+    async def _handle_flush_all(self, request):
+        if not self._store:
+            return web.json_response({"status": "error", "message": "store not available"})
+
+        try:
+            pending_chats = self._store.get_pending_chats()
+        except Exception as e:
+            logger.exception("批量分析: 获取待分析群列表失败")
+            return web.json_response({"status": "error", "message": f"数据库查询失败: {e}"})
+
+        if not pending_chats:
+            return web.json_response({"status": "empty", "message": "no pending messages"})
+
+        async def _flush_one_bg(chat_id: str):
+            try:
+                result = await self._do_flush(chat_id)
+                status = result.get("status", "?")
+                logger.info(f"后台批量分析 [{chat_id}]: {status}")
+            except Exception as e:
+                logger.exception(f"后台批量分析 [{chat_id}] 失败: {e}")
+
+        for _ct, chat_id in pending_chats:
+            asyncio.ensure_future(_flush_one_bg(chat_id))
+
+        return web.json_response({
+            "status": "started",
+            "message": f"已为 {len(pending_chats)} 个群启动后台分析",
+            "count": len(pending_chats),
+        })
+
     async def _handle_config(self, request):
         return web.json_response({
             "ws_url": self._cfg.ws.url,
@@ -211,4 +306,4 @@ class ControlServer:
         await runner.setup()
         site = web.TCPSite(runner, host, port)
         await site.start()
-        logger.info(f"Control server listening on {host}:{port}")
+        logger.info(f"控制服务已启动 {host}:{port}")

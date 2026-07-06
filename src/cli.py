@@ -1,6 +1,11 @@
+import json
 import sys
+import time as _time
 import httpx
 from rich.console import Console
+from rich.live import Live
+from rich.table import Table
+from rich.text import Text
 
 from src.colorizer import colorize
 
@@ -127,6 +132,70 @@ def _print_learn(results: list[dict]):
                 console.print(f"  [#6c7086 italic]{i}. {colorize(ref)}[/#6c7086 italic]")
 
 
+def _watch():
+    try:
+        r = httpx.get(f"{BASE}/config", timeout=5)
+        cfg = r.json()
+    except httpx.ConnectError:
+        console.print("[#f38ba8]错误: 无法连接到后台服务，请先启动 python run.py[/#f38ba8]")
+        sys.exit(1)
+
+    POLL_INTERVAL = 10
+    FLUSH_THRESHOLD = 100
+    console.print(f"[#a6e3a1]守护进程已启动[/#a6e3a1] | 阈值={FLUSH_THRESHOLD}条 | 轮询={POLL_INTERVAL}s | 按 Ctrl+C 停止\n")
+
+    round_num = 0
+    try:
+        while True:
+            round_num += 1
+            timestamp = _time.strftime("%H:%M:%S")
+
+            try:
+                r = httpx.get(f"{BASE}/status", timeout=5)
+                st = r.json()
+            except Exception:
+                console.print(f"[#6c7086][{timestamp}] 第 {round_num} 轮 | 状态查询失败，重试中...[/#6c7086]")
+                _time.sleep(POLL_INTERVAL)
+                continue
+
+            total = st["total_pending"]
+
+            if total == 0:
+                console.print(f"[#6c7086][{timestamp}] 第 {round_num} 轮 | 无待分析消息[/#6c7086]")
+            elif total < FLUSH_THRESHOLD:
+                console.print(
+                    f"[#6c7086][{timestamp}] 第 {round_num} 轮 | 待分析: {total} 条 "
+                    f"({st['pending_chats']} 个群，阈值 {FLUSH_THRESHOLD})[/#6c7086]"
+                )
+            else:
+                console.print(
+                    f"[#f9e2af][{timestamp}] 第 {round_num} 轮 | 待分析: {total} 条 "
+                    f"({st['pending_chats']} 个群)，已达阈值，触发分析...[/#f9e2af]"
+                )
+                try:
+                    r = httpx.post(f"{BASE}/flush_all", timeout=30)
+                    try:
+                        data = r.json()
+                    except json.JSONDecodeError as je:
+                        console.print(f"  [#f38ba8]JSON 解析失败: {je}[/#f38ba8]")
+                        console.print(f"  [#45475a]原始响应 (前 500 字符): {r.text[:500]}[/#45475a]")
+                        console.print(f"  [#45475a]HTTP 状态码: {r.status_code}[/#45475a]")
+                    else:
+                        if data.get("status") == "started":
+                            console.print(f"  [#a6e3a1]{data.get('message', '')}[/#a6e3a1]")
+                        else:
+                            console.print(f"  [#6c7086]{data.get('message', '')}[/#6c7086]")
+                except httpx.ReadTimeout:
+                    console.print(f"  [#f38ba8]请求超时[/#f38ba8]")
+                except Exception as e:
+                    console.print(f"  [#f38ba8]请求失败: {e}[/#f38ba8]")
+
+            _time.sleep(POLL_INTERVAL)
+
+    except KeyboardInterrupt:
+        console.print(f"\n[#6c7086]守护进程已停止，共运行 {round_num} 轮[/#6c7086]")
+
+
 def _config():
     r = httpx.get(f"{BASE}/config", timeout=5)
     data = r.json()
@@ -144,6 +213,7 @@ def _usage():
     console.print("  [#cba6f7]list[/#cba6f7]            列出所有群的最新分析记录")
     console.print("  [#cba6f7]show[/#cba6f7] <群号|编号>  查看某群的完整分析")
     console.print("  [#cba6f7]flush[/#cba6f7] <群号|编号> 立即触发 AI 分析某群")
+    console.print("  [#cba6f7]watch[/#cba6f7]           启动后台定时自动分析守护进程")
     console.print("  [#cba6f7]learn[/#cba6f7] <群号|编号> 技术学习分析（读更多上下文）")
     console.print("  [#cba6f7]learn-show[/#cba6f7] <群号>  查看学习分析结果")
     console.print("  [#cba6f7]config[/#cba6f7]          查看当前配置\n")
@@ -165,6 +235,8 @@ def main():
             _show(_resolve_chat_id(sys.argv[2]))
         elif cmd == "flush":
             _flush(_resolve_chat_id(sys.argv[2]))
+        elif cmd == "watch":
+            _watch()
         elif cmd == "learn":
             _learn(_resolve_chat_id(sys.argv[2]))
         elif cmd == "learn-show":

@@ -87,6 +87,19 @@ class TGConfig:
 
 
 @dataclass
+class SummaryContext:
+    chat_type: str
+    chat_id: str
+    topic_summary: str = ""
+    knowledge: list[str] = field(default_factory=list)
+    intel: list[str] = field(default_factory=list)
+    hot_takes: list[str] = field(default_factory=list)
+    memes: list[str] = field(default_factory=list)
+    sentiment: str = ""
+    updated_at: float = 0
+
+
+@dataclass
 class AppConfig:
     ws: WSConfig = field(default_factory=WSConfig)
     buffer: BufferConfig = field(default_factory=BufferConfig)

@@ -55,6 +55,7 @@ python run.py
 qq-analyzer status              # 查看各群消息缓存
 qq-analyzer flush 8             # 立即分析群号 8
 qq-analyzer flush 3             # 按列表编号触发分析
+qq-analyzer watch               # 启动后台定时分析守护进程
 qq-analyzer show 8              # 查看最新分析结果
 qq-analyzer list                # 列出所有群
 qq-analyzer config              # 查看当前配置
@@ -66,11 +67,21 @@ qq-analyzer config              # 查看当前配置
 |------|------|
 | `status` | 查看服务状态与各群消息缓存数 |
 | `flush <群号\|编号>` | 立即触发 AI 分析指定群 |
+| `watch` | 启动后台定时自动分析守护进程（按 `flush_interval` 周期轮询） |
 | `show <群号\|编号>` | 查看某群的完整四维度分析 |
 | `list` | 列出所有群的最新分析记录 |
 | `learn <群号\|编号>` | 技术学习分析（面向技术群） |
 | `learn-show <群号>` | 查看学习分析结果 |
 | `config` | 查看当前运行配置 |
+
+## 自动分析
+
+系统支持两种自动分析模式：
+
+1. **服务内置模式**：`python run.py` 启动后自带 `auto_flush` 后台任务，按 `buffer.flush_interval` 周期自动分析所有有消息的群。
+2. **独立守护进程**：`qq-analyzer watch` 作为单独的终端命令运行，通过 HTTP 调用控制服务器驱动定时分析，可随时 Ctrl+C 停止而不影响消息采集。
+
+两种模式都会将待分析消息全部处理完（分批循环），不再只取前 100 条。分析结果通过**累计摘要**（`summary_context`）在 SQLite 中持久化，每轮分析自动带入上轮的知识/情报/槽点/梗积累，避免重复提取。
 
 ## 配置说明
 
@@ -114,33 +125,38 @@ tg:
 ## 架构
 
 ```
-QQ 群消息 → NapCatQQ WS → buffer（缓冲）→ analyzer（调 LLM）→ output（输出/落盘）
-                              ↑                        │
-                          control_server ←── CLI ──────┘
+QQ 群消息 → NapCatQQ WS → store（SQLite 持久化）→ analyzer（调 LLM + 累计摘要）→ output（输出/落盘）
+                │            ↑                        │                    │
+                └── buffer ──┘                    control_server ←── CLI ──┘
+                     (内存缓存)                   ↑                      │
+                                           auto_flush 定时任务 ──────────┘
 ```
+
 
 ### 核心模块
 
 | 模块 | 文件 | 职责 |
 |------|------|------|
-| 入口 | `run.py` → `src/main.py` | 组装组件、启动控制服务器、WebSocket 监听、优雅关闭 |
+| 入口 | `run.py` → `src/main.py` | 组装组件、启动控制服务器、WebSocket 监听、auto_flush 定时任务、优雅关闭 |
 | WS 监听 | `src/ws_listener.py` | 连接 NapCatQQ 正向 WS，解析 OneBot 格式消息，白名单过滤、指数退避重连 |
-| 消息缓冲 | `src/buffer.py` | 内存中按 `(chat_type, chat_id)` 分组，支持全量/单群 flush、失败回放 |
-| 分析器 | `src/analyzer.py` | AsyncOpenAI 调用 LLM，JSON 容错提取、单批最多 100 条 |
+| 消息缓冲 | `src/buffer.py` | 内存中按 `(chat_type, chat_id)` 分组，辅助缓存，分析以 store 为信源 |
+| 分析器 | `src/analyzer.py` | AsyncOpenAI 调用 LLM，JSON 容错提取、单批最多 100 条、累计摘要上下文注入 |
 | 输出 | `src/output.py` | Rich 终端输出 + Markdown 落盘 + JSONL 原始备份 |
-| SQLite 存储 | `src/store.py` | 消息持久化、已分析/未分析状态跟踪、重启队列恢复 |
-| 控制服务器 | `src/control_server.py` | aiohttp HTTP 服务（端口 8899），暴露状态查询、手动分析等接口 |
-| CLI 客户端 | `src/cli.py` | 通过 HTTP 调用控制服务器的 Rich 命令行工具 |
+| SQLite 存储 | `src/store.py` | 消息持久化、已分析/未分析状态跟踪、重启队列恢复、累计摘要存取 |
+| 控制服务器 | `src/control_server.py` | aiohttp HTTP 服务（端口 8899），暴露状态查询、手动/全量分析接口 |
+| CLI 客户端 | `src/cli.py` | 通过 HTTP 调用控制服务器的 Rich 命令行工具，含 `watch` 守护模式 |
 | 名称解析 | `src/name_resolver.py` | 通过 NapCat HTTP API 获取群名，带缓存 |
 | 颜色方案 | `src/colorizer.py` | 基于 MD5 的 @昵称 确定性颜色 |
 | Telegram | `src/tg_listener.py` | 可选 Telethon 客户端接入 Telegram 消息 |
 
 ### 设计要点
 
-- **消息持久化**：消息同时写入 SQLite (`data/messages.db`)，重启后自动恢复未分析的消息
-- **单批上限**：每次分析最多 100 条消息，超出部分留在队列下次处理
+- **消息持久化**：消息同时写入 SQLite (`data/messages.db`)，分析以 store 为唯一信源，重启后自动恢复未分析的消息
+- **全部处理**：每次分析循环处理所有待分析消息（分批，每批最多 100 条），不再只取第一批
+- **累计摘要**：每轮分析结果的知识/情报/槽点/梗存入 `summary_context` 表，下轮自动注入 LLM prompt，避免重复提取、保持上下文连续性
 - **JSON 容错**：LLM 返回非标准 JSON（markdown 代码块包裹等）时自动提取
 - **解析失败保护**：解析失败时消息放回队列重试，原始返回内容留存可查
+- **双重自动分析**：服务内置 `auto_flush` + CLI 独立 `watch` 守护进程，可灵活启停
 
 ## 项目结构
 
@@ -177,6 +193,26 @@ QQ 群消息 → NapCatQQ WS → buffer（缓冲）→ analyzer（调 LLM）→ 
 - **终端**：Rich 格式的彩色分析结果，四维度分区展示
 - **Markdown**：`data/YYYY-MM-DD/{chat_id}.md`，每次分析追加写入
 - **JSONL**：`data/YYYY-MM-DD/{chat_id}_raw.jsonl`，原始消息完整备份
+- **累计摘要**：`data/messages.db` → `summary_context` 表，持久化跨轮知识积累
+
+## 使用场景示例
+
+```bash
+# 启动主服务（采集消息 + 自动分析）
+python run.py
+
+# 另开终端，实时查看状态
+qq-analyzer status
+
+# 启动独立定时分析守护进程（可在任意时刻启停）
+qq-analyzer watch
+
+# 手动触发某群分析
+qq-analyzer flush 1103557103
+
+# 查看分析结果
+qq-analyzer show 1103557103
+```
 
 ## 测试
 

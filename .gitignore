@@ -19,3 +19,4 @@ src/qq_chat_analyzer.egg-info/
 .claude/
 .cursor/
 docs/superpowers/
+outputs/

@@ -63,12 +63,12 @@ from src.name_resolver import NameResolver
 async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whitelist: list[str], store: MessageStore | None = None, name_resolver: NameResolver | None = None):
     if access_token:
         url = url + ("&" if "?" in url else "?") + f"access_token={access_token}"
-    logger.info(f"Chat whitelist: {whitelist if whitelist else '(all)'}")
+    logger.info(f"群聊白名单: {whitelist if whitelist else '(全部)'}")
     backoff = 1
     while True:
         try:
             async with websockets.connect(url, open_timeout=10) as ws:
-                logger.info(f"Connected to {url}")
+                logger.info(f"已连接到 {url}")
                 backoff = 1
                 async for raw_msg in ws:
                     try:
@@ -83,10 +83,10 @@ async def connect_ws(url: str, access_token: str, buffer: MessageBuffer, whiteli
                             if name_resolver and msg.chat_type == "group":
                                 asyncio.create_task(name_resolver.get_group_name(msg.chat_id))
                     except json.JSONDecodeError:
-                        logger.debug(f"Skipped non-JSON message: {raw_msg[:100]}")
+                        logger.debug(f"跳过非 JSON 消息: {raw_msg[:100]}")
                     except Exception:
-                        logger.exception("Error processing message")
+                        logger.exception("处理消息时出错")
         except (websockets.ConnectionClosed, OSError) as e:
-            logger.warning(f"Disconnected: {e}. Reconnecting in {backoff}s...")
+            logger.warning(f"连接断开: {e}。{backoff}s 后重连...")
             await asyncio.sleep(backoff)
             backoff = min(60, backoff * 2)

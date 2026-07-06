@@ -53,5 +53,5 @@ async def connect_tg(
             logger.debug("Error processing TG message", exc_info=True)
 
     await client.start(phone=phone)
-    logger.info(f"Telegram connected as @{getattr(await client.get_me(), 'username', phone)}")
+    logger.info(f"Telegram 已连接为 @{getattr(await client.get_me(), 'username', phone)}")
     await client.run_until_disconnected()
